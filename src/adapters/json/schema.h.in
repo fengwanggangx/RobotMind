@@ -1,0 +1,5 @@
+#pragma once
+namespace robotmind
+{
+	inline constexpr char bodySchema[] = R"schema(@schema@)schema";
+}

@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "kind": "acceptance_fixture",
+  "source": "source",
+  "destination": "delivery",
+  "bodies": {
+    "A": [
+      "camera",
+      "arm",
+      "jaw"
+    ],
+    "B": [
+      "camera",
+      "arm",
+      "cup"
+    ],
+    "C": [
+      "camera",
+      "arm",
+      "jaw",
+      "cup"
+    ],
+    "D": [
+      "camera"
+    ]
+  },
+  "arm_net_kg": 2,
+  "tools": {
+    "jaw": {
+      "rated_kg": 1.2,
+      "combined_kg": 1,
+      "width_m": [
+        0.02,
+        0.1
+      ],
+      "cost": 10,
+      "pick": "JawPick",
+      "place": "JawPlace"
+    },
+    "cup": {
+      "rated_kg": 1.5,
+      "combined_kg": 1.3,
+      "cost": 15,
+      "pick": "VacuumPick",
+      "place": "VacuumPlace"
+    }
+  },
+  "objects": {
+    "bottle": {
+      "kg": 0.55,
+      "width_m": 0.065,
+      "jaw": true,
+      "cup": false
+    },
+    "plate": {
+      "kg": 0.8,
+      "width_m": 0.25,
+      "jaw": false,
+      "cup": true
+    },
+    "box": {
+      "kg": 0.4,
+      "width_m": 0.08,
+      "jaw": true,
+      "cup": true
+    },
+    "heavy": {
+      "kg": 30,
+      "width_m": 0.08,
+      "jaw": true,
+      "cup": true
+    }
+  },
+  "expected": {
+    "A": {
+      "bottle": "jaw",
+      "plate": "UNSUITABLE",
+      "box": "jaw",
+      "heavy": "OUT_OF_RANGE"
+    },
+    "B": {
+      "bottle": "UNSUITABLE",
+      "plate": "cup",
+      "box": "cup",
+      "heavy": "OUT_OF_RANGE"
+    },
+    "C": {
+      "bottle": "jaw",
+      "plate": "cup",
+      "box": "jaw",
+      "heavy": "OUT_OF_RANGE"
+    },
+    "D": {
+      "bottle": "NO_CAPABILITY",
+      "plate": "NO_CAPABILITY",
+      "box": "NO_CAPABILITY",
+      "heavy": "NO_CAPABILITY"
+    }
+  }
+}

@@ -1,0 +1,1512 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RobotMind V0.0.3 · 能力注册与自动更新</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:#203446;font:16px/1.8 "Microsoft YaHei",sans-serif}nav{position:fixed;width:285px;top:0;bottom:0;overflow:auto;background:#102b3f;color:white;padding:28px 18px;font-size:14px}nav b{font: bold 23px Arial;color:#71e2cd}nav a{color:#edfafc}ul{padding-left:21px}nav ul{list-style:none;padding:0}nav li{margin:8px 0}nav li li{margin:2px 0 2px 16px;font-size:13px}nav li li a{color:#b8cfdb}main{margin-left:285px;padding:32px 5vw;max-width:1450px}h1{font-size:30px;line-height:1.45}h2{margin-top:50px;border-top:3px solid #14847d;padding-top:15px;color:#085d5b}h3{margin-top:32px}a{color:#04766f;text-decoration:none}a:hover{text-decoration:underline}table{width:100%;border-collapse:collapse;background:white;font-size:14px}td,th{border:1px solid #d5e1e6;text-align:left;vertical-align:top;padding:9px;overflow-wrap:anywhere}th{background:#163c52;color:white}tr:nth-child(even){background:#ecf3f6}pre{background:#102b3f;color:#e8f9ff;padding:20px;overflow:auto;border-radius:8px;font:14px/1.6 Consolas,monospace}li{margin:.4em 0}h2,h3{scroll-margin-top:15px}
+@media(max-width:950px){nav{position:static;width:100%;max-height:35vh}main{margin:0;padding:16px}table{display:block;overflow:auto}}
+@media print{nav{display:none}main{margin:0;padding:0}body,td,th,pre{color:black;background:white;font-size:10pt}pre{white-space:pre-wrap}tr,pre{break-inside:avoid}h2,h3{break-after:avoid}}
+ nav a{overflow-wrap:anywhere}td:first-child{min-width:4em}td{line-height:1.65}</style><body><nav><b>RobotMind</b>　V0.0.3<div class="toc">
+<ul>
+<li><a href="#1-本版交付边界">1. 本版交付边界</a></li>
+<li><a href="#2-从现有实现到新模块">2. 从现有实现到新模块</a><ul>
+<li><a href="#21-核心对象关系">2.1 核心对象关系</a></li>
+<li><a href="#22-对现有代码的衔接要求">2.2 对现有代码的衔接要求</a></li>
+</ul>
+</li>
+<li><a href="#3-身份版本与一致性">3. 身份、版本与一致性</a><ul>
+<li><a href="#31-逻辑键">3.1 逻辑键</a></li>
+<li><a href="#32-版本规则">3.2 版本规则</a></li>
+</ul>
+</li>
+<li><a href="#4-类结构与接口">4. 类结构与接口</a><ul>
+<li><a href="#41-类与数据成员">4.1 类与数据成员</a></li>
+<li><a href="#42-应用侧写入口">4.2 应用侧写入口</a></li>
+<li><a href="#43-只读查询">4.3 只读查询</a></li>
+</ul>
+</li>
+<li><a href="#5-依赖索引">5. 依赖索引</a><ul>
+<li><a href="#51-建表依据">5.1 建表依据</a></li>
+<li><a href="#52-以身体-c-为例">5.2 以身体 C 为例</a></li>
+<li><a href="#53-变更接口与复杂度">5.3 变更接口与复杂度</a></li>
+</ul>
+</li>
+<li><a href="#6-注册替换撤销和身体切换">6. 注册、替换、撤销和身体切换</a><ul>
+<li><a href="#61-注册中心工作模式">6.1 注册中心工作模式</a></li>
+<li><a href="#62-整批注册">6.2 整批注册</a></li>
+<li><a href="#63-单-provider-替换">6.3 单 Provider 替换</a></li>
+<li><a href="#64-事务边界与失败处理">6.4 事务边界与失败处理</a></li>
+</ul>
+</li>
+<li><a href="#7-自动更新机制">7. 自动更新机制</a><ul>
+<li><a href="#71-触发源与一致性保证">7.1 触发源与一致性保证</a></li>
+<li><a href="#72-变更封装和去重">7.2 变更封装和去重</a></li>
+<li><a href="#73-一轮同步步骤">7.3 一轮同步步骤</a></li>
+<li><a href="#74-到期调度与时钟">7.4 到期调度与时钟</a></li>
+<li><a href="#75-可用性规则">7.5 可用性规则</a></li>
+</ul>
+</li>
+<li><a href="#8-快照通知与异常恢复">8. 快照、通知与异常恢复</a><ul>
+<li><a href="#81-变更批次">8.1 变更批次</a></li>
+<li><a href="#82-查询一致性与诊断">8.2 查询一致性与诊断</a></li>
+<li><a href="#83-错误契约">8.3 错误契约</a></li>
+</ul>
+</li>
+<li><a href="#9-运行轨迹示例">9. 运行轨迹示例</a></li>
+<li><a href="#10-验收矩阵">10. 验收矩阵</a><ul>
+<li><a href="#增量正确性对照">增量正确性对照</a></li>
+</ul>
+</li>
+<li><a href="#11-后续编码顺序与交付门槛">11. 后续编码顺序与交付门槛</a></li>
+</ul>
+</div></nav><main><h1 id="robotmind-v003能力注册中心依赖索引与状态自动更新">RobotMind V0.0.3｜能力注册中心、依赖索引与状态自动更新</h1>
+<p><strong>M1 第三阶段 · 详细设计评审稿 · 单进程虚拟身体 · 尚未实现</strong></p>
+<p><a href="RobotMind-V1.0.html">总体架构</a> · <a href="RobotMind-V0.0.1.html">身体模型</a> · <a href="RobotMind-V0.0.2.html">能力模型</a> · <a href="../configs/providers.json">当前装配清单</a></p>
+<p><strong>目标</strong>　应用只提交设备、服务和装配变化，或推进模拟时钟。注册中心自动找出受影响的能力，调用现有评估逻辑，一次发布一致的查询结果。调用者无需知道某台设备背后有哪些能力，也无需手工刷新每个实例。</p>
+<p><strong>验收主线</strong>　双工具身体 C 有八个实例。夹爪故障时只重评 jaw.open 和 jaw.close，两项仍可查询并带有故障原因。替换夹爪 Provider 时只撤销原两项并登记新两项。切到 D 后仅剩两项，任何旧键都不能命中新身体。</p>
+
+<h2 id="1-本版交付边界">1. 本版交付边界</h2>
+<table>
+<thead>
+<tr>
+<th>设计问题</th>
+<th>本版决定</th>
+<th>直接约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>谁维护事实</td>
+<td>BodyManager 管身体与设备，Assembler 管 Provider，服务适配层管服务</td>
+<td>Registry 保存派生视图，不能反向改写源状态</td>
+</tr>
+<tr>
+<td>谁判断能力</td>
+<td>继续调用 CapabilityInstance.assess 和 evaluateRequest</td>
+<td>注册表不复制状态判定规则，不自行把错误转成 AVAILABLE</td>
+</tr>
+<tr>
+<td>谁触发更新</td>
+<td>CapabilityRuntime 串行接收命令，提交后同步处理变更。tick 负责时间推进和外部快照对账</td>
+<td>无需后台线程。没有 tick 时，虚拟时间不自行流逝</td>
+</tr>
+<tr>
+<td>如何找到受影响项</td>
+<td>用实例的直接依赖反向索引，按实例键去重</td>
+<td>禁止按整个 BodyHealth 一刀切，禁止把装配树当成运行依赖图</td>
+</tr>
+<tr>
+<td>如何避免半更新</td>
+<td>结构变更先构建候选集合，状态变更按批评估，再一次发布</td>
+<td>同一快照里的实例、索引、评估、作用域和版本必须一致</td>
+</tr>
+<tr>
+<td>如何发现漏更新</td>
+<td>每次同步对比来源快照及版本，保留全量重建途径</td>
+<td>增量指减少 assess 调用次数。现有 context 仍复制完整 Body</td>
+</tr>
+<tr>
+<td>是否自动选实现</td>
+<td>查询保留全部匹配项，稳定排序</td>
+<td>不自动切换实现，不加锁，不发动作，不承诺技能成功</td>
+</tr>
+</tbody>
+</table>
+<p>不引入分布式注册表、数据库、动态插件加载、动作执行、资源租约、任务规划和跨进程事件总线。保留 V0.0.1、V0.0.2 原有独立用法及测试。旧用法本身不会自动同步新注册表。</p>
+<h2 id="2-从现有实现到新模块">2. 从现有实现到新模块</h2>
+<h3 id="21-核心对象关系">2.1 核心对象关系</h3>
+<pre><code class="language-text">应用 / 模拟器
+    │ 设备更新、身体切换、装配命令、服务状态、虚拟时钟
+    ▼
+CapabilityRuntime ────────────────────────── 单写入口
+    ├── BodyManager → Body → Device          权威身体快照
+    ├── CapabilityAssembler → IProvider      运行对象与精确绑定
+    ├── ServiceStateStore                    服务状态
+    └── CapabilityRegistry
+          ├── RegistrySnapshot               已发布的只读版本
+          │     ├── RegistryEntry × N
+          │     │     ├── CapabilityInstance 不可变操作绑定
+          │     │     └── Assessment         最近一次有效评估记录
+          │     ├── DefinitionIndex          按操作名与版本查实例
+          │     └── DependencyIndex          依赖与实例双向查询
+          ├── UpdateCoordinator              比对来源、合并变化、组织重评
+          ├── ExpirySchedule                 证据时间边界
+          └── ChangePublisher                提交后通知
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>与 Registry 的关系</th>
+<th>生命周期与禁止事项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Device</td>
+<td>以 DeviceRef 和角色被实例引用，设备状态是评估输入</td>
+<td>不持有 Registry 指针，不实现“本设备有哪些能力”的第二套表</td>
+</tr>
+<tr>
+<td>Body</td>
+<td>限定当前实例集的身体 ID、配置修订与 epoch</td>
+<td>由 BodyManager 持有。历史 Body 值只作证据，不能证明仍处于活动状态</td>
+</tr>
+<tr>
+<td>Provider</td>
+<td>一个运行代次可导出多个实例，由 Assembler 持有</td>
+<td>Registry 不负责 prepare、retire，不保存实现裸指针。故障改变状态，退役改变成员身份</td>
+</tr>
+<tr>
+<td>CapabilityDefinition</td>
+<td>定义键提供检索与版本匹配依据</td>
+<td>按精确版本引用。改变契约需重新装配</td>
+</tr>
+<tr>
+<td>CapabilityInstance</td>
+<td>每个有效作用域内的唯一注册单元</td>
+<td>只能来自经校验的装配结果。状态变化不改写实例，不给实例添加可写 available</td>
+</tr>
+<tr>
+<td>Assessment</td>
+<td>属于某个实例、某批输入的计算结果</td>
+<td>结果与绑定分开存放，允许未受影响实例沿用旧证据</td>
+</tr>
+<tr>
+<td>调用方</td>
+<td>读快照、按实例键查状态、订阅变更</td>
+<td>不持有可变索引，不直接写判断结果，不把排序第一项当成默认执行对象</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-对现有代码的衔接要求">2.2 对现有代码的衔接要求</h3>
+<table>
+<thead>
+<tr>
+<th>已有入口</th>
+<th>当前行为</th>
+<th>V0.0.3 接入办法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../include/robotmind/body/manager.h">BodyManager</a> 的 applyStateUpdate</td>
+<td>成功返回 Unit，拒绝过期序号或错误代次，成功后设备和身体各自递增版本</td>
+<td>运行入口只在成功后记录受影响设备。无需让设备主动调用能力模块</td>
+</tr>
+<tr>
+<td>getActiveSnapshot</td>
+<td>返回独立 Body 值</td>
+<td>每轮同步只取一次完整评估上下文，用当前身份核对作用域</td>
+</tr>
+<tr>
+<td><a href="../include/robotmind/capability/assembler.h">CapabilityAssembler</a> 的 assemble</td>
+<td>成功后已切换实现集合并退役旧对象</td>
+<td>全量装配必须与全量发布配对，不能认为返回的是可回滚预览</td>
+</tr>
+<tr>
+<td>replaceProvider</td>
+<td>仅返回指定实现的新导出项</td>
+<td>必须额外传递替换目标。局部报告即使为空，也表示该实现旧项全部撤销</td>
+</tr>
+<tr>
+<td>context(services, now, maxAge)</td>
+<td>汇总 Body、Provider 和服务值，带 session 和时钟</td>
+<td>同批使用同一份。服务由本版运行入口托管，沿用统一 maxAge</td>
+</tr>
+<tr>
+<td><a href="../include/robotmind/capability/instance.h">CapabilityInstance</a></td>
+<td>checkScope 检查运行身份，assess 产生状态与证据，evaluateRequest 还检查输入</td>
+<td>读取 getDeviceRefs、getServiceRefs、getKey 等建立依赖。请求结果不得写成全局状态</td>
+</tr>
+<tr>
+<td><a href="../include/robotmind/provider/provider.h">ProviderSnapshot、ServiceSnapshot</a></td>
+<td>前者有 generation 和 revision，后者只有契约、状态、修订与时间</td>
+<td>不虚构服务 generation。服务换约必须识别为结构变化，同约服务重启按第 7 章处理</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-身份版本与一致性">3. 身份、版本与一致性</h2>
+<h3 id="31-逻辑键">3.1 逻辑键</h3>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>字段及唯一性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RegistryScope</td>
+<td>assembler_session、body_id、epoch、body_config_revision。例为会话 S、robot_c、7、1.0.0</td>
+</tr>
+<tr>
+<td>InstanceKey</td>
+<td>复用 body_id、epoch、provider_id、generation、export_id。只在所属会话内唯一</td>
+</tr>
+<tr>
+<td>InstanceHandle</td>
+<td>RegistryScope 加 InstanceKey。供跨轮次保存、订阅和按键查询。严禁裸用 export_id</td>
+</tr>
+<tr>
+<td>DefinitionBucket</td>
+<td>name、major。桶内保存精确 minor 和实例键</td>
+</tr>
+<tr>
+<td>DeviceDependency</td>
+<td>scope、device_id。由实例绑定的 DeviceRef 归一化得到</td>
+</tr>
+<tr>
+<td>ProviderDependency</td>
+<td>scope、provider_id、generation。另以 provider_id 维护当前代次定位</td>
+</tr>
+<tr>
+<td>ServiceDependency</td>
+<td>scope、service_id、精确服务契约。另有按 service_id 的宽索引，用于检测换约与缺失</td>
+</tr>
+<tr>
+<td>DeadlineKey</td>
+<td>scope、instance_key、assessment_token。旧计时项不能唤醒新一代实例</td>
+</tr>
+</tbody>
+</table>
+<p>键采用有类型字段逐项比较，禁止直接拼接字符串充当唯一身份。现有 InstanceKey 只有相等比较。若采用有序容器，必须补充外部字典序比较器。若采用散列表，哈希与相等比较必须覆盖完全相同的字段。不同依赖类别即便 ID 文本相同也必须相互隔离。</p>
+<h3 id="32-版本规则">3.2 版本规则</h3>
+<table>
+<thead>
+<tr>
+<th>标识</th>
+<th>变化时机</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>session、epoch</td>
+<td>新装配器会话或新身体激活</td>
+<td>身份隔离。进程重启不能沿用旧句柄</td>
+</tr>
+<tr>
+<td>body_config_revision</td>
+<td>身体静态配置改变</td>
+<td>对应 Body.getRevision() 字符串，需重新装配</td>
+</tr>
+<tr>
+<td>body_state_revision</td>
+<td>身体状态被接受</td>
+<td>对应 Body.getState().m_revision，标记本轮看到的源版本</td>
+</tr>
+<tr>
+<td>device_revision、provider_revision、service_revision</td>
+<td>各自来源更新</td>
+<td>检测变化，不跨来源比较大小</td>
+</tr>
+<tr>
+<td>registry_revision</td>
+<td>每次成功发布可见数据时加一，同一 Runtime 生命周期内跨身体连续</td>
+<td>读者识别快照、通知丢失与提交顺序。初始为 0</td>
+</tr>
+<tr>
+<td>structure_revision</td>
+<td>完整作用域、实例集合、静态绑定、依赖或索引结构改变时加一</td>
+<td>查询方判定缓存的结构能否继续使用</td>
+</tr>
+<tr>
+<td>assessment_token</td>
+<td>某实例重评后替换的调度令牌</td>
+<td>去除旧定时任务。不参与实例身份，不作为状态变化通知依据</td>
+</tr>
+</tbody>
+</table>
+<p>一次提交最多递增一次 registry_revision。单纯推进时钟、空查询、重复事件或被拒绝的写入不递增。接受了新来源版本，即使可用状态相同，也要记录新证据并发布新快照，但可不发送状态变化通知。新版本可包含零个业务变化项。</p>
+<p><strong>重要区别</strong>　快照的 observed_body_revision 表示最近同步的身体版本。每个 Assessment.m_body_revision 保留真正调用 assess 时的身体版本。夹爪故障导致身体从 20 变到 21，未受影响的相机结果仍可保留 20。禁止给未经重评的记录伪造 21。判断其有效性要核对作用域、相关依赖证据与时间边界。</p>
+<h2 id="4-类结构与接口">4. 类结构与接口</h2>
+<p>本章均为待实现的逻辑接口，不是 C++ 声明。R(T) 表示沿用 Result 的成功或结构化错误。首期可将内部协作类型设计为普通值对象或私有函数，无需为每个名称建立独立服务。</p>
+<h3 id="41-类与数据成员">4.1 类与数据成员</h3>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>主要成员</th>
+<th>单一职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CapabilityRuntime</td>
+<td>body_manager、assembler、services、registry、clock、pending_changes、phase</td>
+<td>串行编排输入、获取同一时刻上下文、控制发布顺序</td>
+</tr>
+<tr>
+<td>CapabilityRegistry</td>
+<td>published_snapshot、registry_revision、structure_revision、mode</td>
+<td>唯一发布者。校验报告、提交候选、提供只读接口</td>
+</tr>
+<tr>
+<td>RegistrySnapshot</td>
+<td>scope、mode、两项修订、observed_body_revision、published_at、entries、definition_index、dependency_index、diagnostics</td>
+<td>不可变历史视图，可独立持有</td>
+</tr>
+<tr>
+<td>RegistryEntry</td>
+<td>handle、instance、assessment、typed_evidence、assessment_token、next_check_at</td>
+<td>保持绑定、评估和时效依据一致</td>
+</tr>
+<tr>
+<td>DefinitionIndex</td>
+<td>by_operation、按精确版本分组的键集合</td>
+<td>合约筛选与稳定排序</td>
+</tr>
+<tr>
+<td>DependencyIndex</td>
+<td>forward、by_device、by_provider_generation、by_provider_id、by_service_contract、by_service_id</td>
+<td>正向追踪及从变化源定位实例</td>
+</tr>
+<tr>
+<td>DependencySet</td>
+<td>设备、实现、服务的去重键，按角色保存引用证据</td>
+<td>重复角色只触发一次重评，解释时不丢角色</td>
+</tr>
+<tr>
+<td>ServiceStateStore</td>
+<td>本作用域内的服务快照、最新修订、来源标记</td>
+<td>接受服务状态，拒绝乱序和跨身体污染</td>
+</tr>
+<tr>
+<td>UpdateCoordinator</td>
+<td>last_source_stamps、dirty_keys、pending_events、policy_version</td>
+<td>计算差异、合并触发原因、组织增量或全量重评</td>
+</tr>
+<tr>
+<td>ExpirySchedule</td>
+<td>有序到期项、按实例反查的当前令牌</td>
+<td>为每个实例安排最早的下一次必要检查</td>
+</tr>
+<tr>
+<td>ChangePublisher</td>
+<td>subscriptions、pending_batches、delivery_state</td>
+<td>只在发布之后发送不可变差异与重同步信号</td>
+</tr>
+</tbody>
+</table>
+<p>应用拥有一个运行入口。构造顺序为 BodyManager、Assembler、服务状态、注册中心、调度与通知。析构先停止接收输入，再清空通知、定时项和活动快照，最后销毁 Assembler 与 BodyManager。历史快照只持有值或不可变共享数据，不延长驱动和实现对象寿命。</p>
+<h3 id="42-应用侧写入口">4.2 应用侧写入口</h3>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>返回</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>activateAndAssemble(bodyId, input, plan, now)</td>
+<td>R(UpdateReceipt)</td>
+<td>先预检目标配置和绑定，再激活并建表。已有其他活动身体时按切换规则执行</td>
+</tr>
+<tr>
+<td>reload(input, plan, now)</td>
+<td>R(UpdateReceipt)</td>
+<td>在同一身体内全量重装配。重新生成的 Provider 代次必须反映到所有实例键</td>
+</tr>
+<tr>
+<td>replaceProvider(input, singlePlan, now)</td>
+<td>R(UpdateReceipt)</td>
+<td>只更换一个现存 Provider，强制核对旧代次和新报告范围</td>
+</tr>
+<tr>
+<td>withdrawProvider(providerRef, now)</td>
+<td>R(UpdateReceipt)</td>
+<td>撤销该代次全部实例并退役运行对象，需要为现有 Assembler 补充受控退役接口</td>
+</tr>
+<tr>
+<td>applyDeviceUpdate(update, now)</td>
+<td>R(UpdateReceipt)</td>
+<td>调用原 BodyManager 状态入口。被接受的变更在返回前完成同步或进入受限状态</td>
+</tr>
+<tr>
+<td>submitServiceState(scope, serviceId, snapshot, now)</td>
+<td>R(UpdateReceipt)</td>
+<td>校验服务身份和时间，写入服务状态存储，刷新依赖项</td>
+</tr>
+<tr>
+<td>tick(now)</td>
+<td>R(UpdateReceipt)</td>
+<td>对账 Provider 和其他源，处理到期证据。无需外部显式指定实例</td>
+</tr>
+<tr>
+<td>setMaxAge(optionalDuration, now)</td>
+<td>R(UpdateReceipt)</td>
+<td>改变全局新鲜度策略，全量重算并重建调度</td>
+</tr>
+<tr>
+<td>deactivate(now)</td>
+<td>R(UpdateReceipt)</td>
+<td>先受 BodyManager 空闲检查约束。成功后清空活动集合，退役实现，发布作用域失效</td>
+</tr>
+<tr>
+<td>recover(now)</td>
+<td>R(UpdateReceipt)</td>
+<td>对账失败后用可信源重新构建。无法证明成员完整时要求重新装配</td>
+</tr>
+</tbody>
+</table>
+<p>UpdateReceipt 至少含 source_accepted、published、mode、revision_before、revision_after、affected_count、evaluated_count、diagnostics。若源已提交但同步失败，必须让调用者知道源已经改变，禁止误导其重复提交原设备事件。</p>
+<h3 id="43-只读查询">4.3 只读查询</h3>
+<table>
+<thead>
+<tr>
+<th>接口</th>
+<th>返回</th>
+<th>精确语义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>snapshot()</td>
+<td>RegistrySnapshot</td>
+<td>取最后已提交视图。允许诊断读取 EMPTY、PENDING 和 INVALID 状态</td>
+</tr>
+<tr>
+<td>get(handle)</td>
+<td>R(RegistryEntry)</td>
+<td>精确匹配会话与代次。旧键绝不重定向</td>
+</tr>
+<tr>
+<td>find(minimum, filter)</td>
+<td>R(QueryResult)</td>
+<td>同名同主版本且 minor 足够。默认含不可用项，可选 only_available</td>
+</tr>
+<tr>
+<td>list()</td>
+<td>R(RegistryEntry[])</td>
+<td>活动集合全表，稳定排序。合法空装配返回空数组</td>
+</tr>
+<tr>
+<td>explain(handle)</td>
+<td>R(Explanation)</td>
+<td>返回定义、Provider、设备节点、限制来源、资源、主因、全部原因和评估版本</td>
+</tr>
+<tr>
+<td>dependents(sourceKey)</td>
+<td>R(InstanceHandle[])</td>
+<td>按类型化来源反查受影响项，未使用的合法依赖返回空列表</td>
+</tr>
+<tr>
+<td>dependencies(handle)</td>
+<td>R(DependencySet)</td>
+<td>返回绑定的真实直接依赖与角色</td>
+</tr>
+<tr>
+<td>evaluateRequest(handle, requirement, values, now)</td>
+<td>R(RequestAssessment)</td>
+<td>运行入口先同步到 now，再对同一上下文调用实例原接口。输入拒绝不污染缓存</td>
+</tr>
+<tr>
+<td>subscribe(filter, observer) / unsubscribe(token)</td>
+<td>SubscriptionToken / Unit</td>
+<td>订阅已提交批次。取消订阅幂等，订阅令牌与实例令牌分离</td>
+</tr>
+</tbody>
+</table>
+<p>QueryResult 含 scope、registry_revision、matched_count、returned_count、items 和可选 explanation。匹配总数为零时，沿用 AssemblyReport.find 的 NO_CAPABILITY 语义。匹配存在但全部被可用性过滤时返回成功、零条和非零 matched_count。不能将暂时忙碌解释为没有能力。排序依次比较 name、major、minor、provider_id、export_id，再以完整键破平局。</p>
+<p>读取历史快照没有任何副作用。实时查询统一由运行入口在读之前完成同步，快照本身不触发轮询。不得在更新提交过程中开放中间查询。若调用者只持有旧快照，其结果只代表该版本，禁止作为当前能力凭证。</p>
+<h2 id="5-依赖索引">5. 依赖索引</h2>
+<h3 id="51-建表依据">5.1 建表依据</h3>
+<p>对每个 CapabilityInstance 只读取其最终绑定结果。通过 getKey 取得所属 Provider，getDeviceRefs 取得设备角色与节点，getServiceRefs 取得服务角色与精确契约，getDefinitionKey 取得检索键。索引不解析 JSON、不依据名称前缀推断依赖、不重新执行 Provider 的角色选择。</p>
+<table>
+<thead>
+<tr>
+<th>索引</th>
+<th>键 → 值</th>
+<th>主要用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>entries</td>
+<td>InstanceKey → RegistryEntry</td>
+<td>精确读取。整个表限定在当前 scope</td>
+</tr>
+<tr>
+<td>by_operation</td>
+<td>(name, major) → 有序的 minor 与实例键</td>
+<td>兼容性筛选，保留多实现</td>
+</tr>
+<tr>
+<td>forward</td>
+<td>InstanceKey → DependencySet</td>
+<td>说明来源、撤销时清理全部反向边</td>
+</tr>
+<tr>
+<td>by_device</td>
+<td>DeviceDependency → 实例键集合</td>
+<td>设备状态变化</td>
+</tr>
+<tr>
+<td>by_provider_generation</td>
+<td>ProviderDependency → 实例键集合</td>
+<td>同一实现运行故障、精确退役</td>
+</tr>
+<tr>
+<td>by_provider_id</td>
+<td>(scope, provider_id) → 当前 generation 与实例键集合</td>
+<td>单实现替换，防止按旧事件误删新一代</td>
+</tr>
+<tr>
+<td>by_service_contract</td>
+<td>ServiceDependency → 实例键集合</td>
+<td>同约服务状态变化</td>
+</tr>
+<tr>
+<td>by_service_id</td>
+<td>(scope, service_id) → 实例键集合</td>
+<td>服务消失、恢复、换约时命中原绑定</td>
+</tr>
+<tr>
+<td>resource_usage，可选</td>
+<td>资源键 → 实例键集合</td>
+<td>仅用于解释共享资源。不得参与首版就绪传播</td>
+</tr>
+</tbody>
+</table>
+<p><strong>正反索引不变量</strong>　每条正向依赖都必须有对应的反向边，反向边必须指向有效条目。重复引用同一设备的多个角色只产生一条反向边。不同 Provider 控制同一设备时保留多个实例键。逻辑 ID 定位索引必须同步更新，不能只维护精确版本索引。</p>
+<p>设备安装祖先、资源冲突和参数数据流不自动形成状态依赖。一个操作确实需要两个设备时，必须在导出项中明确绑定这两个角色。首版只有来源到实例的一跳传播，禁止 Provider 互相调用形成递归能力依赖。</p>
+<h3 id="52-以身体-c-为例">5.2 以身体 C 为例</h3>
+<p>下表以<a href="../configs/providers.json">实际装配清单</a>为准，省去同一作用域内重复的 session、epoch 和 generation。正式索引必须保留这些身份信息。</p>
+<table>
+<thead>
+<tr>
+<th>变化源</th>
+<th>直接受影响的操作</th>
+<th style="text-align: right;">重评数</th>
+<th>不应跟随变化的示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>设备 camera_front</td>
+<td>camera.capture</td>
+<td style="text-align: right;">1</td>
+<td>scene.observe 只依赖视觉服务，帧有效性在请求时判断</td>
+</tr>
+<tr>
+<td>设备 arm_main</td>
+<td>arm.hold、arm.move</td>
+<td style="text-align: right;">2</td>
+<td>jaw.close、vacuum.on 不因装配祖先而自动加入</td>
+</tr>
+<tr>
+<td>设备 gripper_main</td>
+<td>jaw.close、jaw.open</td>
+<td style="text-align: right;">2</td>
+<td>vacuum.off、vacuum.on</td>
+</tr>
+<tr>
+<td>设备 vacuum_main</td>
+<td>vacuum.off、vacuum.on</td>
+<td style="text-align: right;">2</td>
+<td>两个夹爪操作</td>
+</tr>
+<tr>
+<td>服务 sim_vision</td>
+<td>scene.observe</td>
+<td style="text-align: right;">1</td>
+<td>camera.capture</td>
+</tr>
+<tr>
+<td>实现 camera_provider</td>
+<td>camera.capture</td>
+<td style="text-align: right;">1</td>
+<td>scene.observe</td>
+</tr>
+<tr>
+<td>实现 vision_provider</td>
+<td>scene.observe</td>
+<td style="text-align: right;">1</td>
+<td>camera.capture</td>
+</tr>
+<tr>
+<td>实现 arm_provider</td>
+<td>arm.hold、arm.move</td>
+<td style="text-align: right;">2</td>
+<td>工具操作</td>
+</tr>
+<tr>
+<td>实现 jaw_provider</td>
+<td>jaw.close、jaw.open</td>
+<td style="text-align: right;">2</td>
+<td>吸盘操作</td>
+</tr>
+<tr>
+<td>实现 cup_provider</td>
+<td>vacuum.off、vacuum.on</td>
+<td style="text-align: right;">2</td>
+<td>夹爪操作</td>
+</tr>
+</tbody>
+</table>
+<p>C 基线共有 8 条实例记录、7 条设备到实例边、8 条 Provider 到实例边、1 条服务到实例边。主依赖边合计 16 条，不含按逻辑 ID 建立的辅助索引和定义桶。gripper_main 与 jaw_provider 同时变化时，命中集合的并集仍是两项。再加 sim_vision 则重评三项。</p>
+<p><strong>为什么机械臂故障后夹爪仍可能显示 AVAILABLE？</strong>　当前夹爪契约表达局部开闭能力。机械臂失效会阻止组合搬运方案，但不能凭装配关系认定夹爪控制器也失效。若某型号夹爪必须经臂控制板通信，应在其 Provider 导出项显式增加控制板依赖，重新装配后索引自然覆盖。</p>
+<h3 id="53-变更接口与复杂度">5.3 变更接口与复杂度</h3>
+<table>
+<thead>
+<tr>
+<th>内部接口</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>build(entries, scope)</td>
+<td>以空索引构建新表，拒绝重复键、跨代次引用、无对应 Provider 的条目</td>
+</tr>
+<tr>
+<td>attach(instance)</td>
+<td>在候选表中建立定义桶、正向依赖和全部反向边。禁止对活动表逐步写入</td>
+</tr>
+<tr>
+<td>detach(key)</td>
+<td>按 forward 删除各桶中的该键，空桶清理。旧事件在身份校验阶段丢弃</td>
+</tr>
+<tr>
+<td>collectAffected(changes)</td>
+<td>对设备、服务和实现变化求并集，合入到期键，去重后稳定排序</td>
+</tr>
+<tr>
+<td>verify(entries, scope)</td>
+<td>逐项检查正反边、引用范围及定义桶。结构提交前必须通过</td>
+</tr>
+</tbody>
+</table>
+<p>设 N 为实例数、E 为直接依赖边数、K 为受影响实例数。使用散列结构时全量建表预期 O(N+E)，另计输出排序。状态批次只执行 K 次 assess，收集成本与命中的边数有关。首期允许结构更新复制整表以保证一致性，状态更新可先使用值快照。每次 context 的设备与实现快照采集、版本对账、复制成本需单独统计，不能宣称整条路径只有 O(K)。</p>
+<h2 id="6-注册替换撤销和身体切换">6. 注册、替换、撤销和身体切换</h2>
+<h3 id="61-注册中心工作模式">6.1 注册中心工作模式</h3>
+<table>
+<thead>
+<tr>
+<th>mode</th>
+<th>含义</th>
+<th>查询行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EMPTY</td>
+<td>当前无活动身体</td>
+<td>实时请求返回 BODY_NOT_ACTIVE</td>
+</tr>
+<tr>
+<td>PENDING</td>
+<td>已有活动身体，尚未形成可信的能力集合</td>
+<td>拒绝可用性查询，允许读取状态和失败原因</td>
+</tr>
+<tr>
+<td>READY</td>
+<td>已完整装配并评估，可能有零个实例</td>
+<td>正常查询。READY 不代表每个实例 AVAILABLE</td>
+</tr>
+<tr>
+<td>INVALID</td>
+<td>身份或来源一致性无法保证，或源已更新而派生提交失败</td>
+<td>禁止返回旧 AVAILABLE。仅允许诊断和恢复</td>
+</tr>
+<tr>
+<td>CLOSED</td>
+<td>已停止运行</td>
+<td>拒绝新输入，历史快照依然可读</td>
+</tr>
+</tbody>
+</table>
+<p>PENDING 是可观察的安全状态，不等于正在逐条构表。若整个切换在同一轮顺利完成，可直接发布新 READY。允许从 READY 切到另一个 scope 的 READY，但必须发出 ScopeChanged。不得有一个版本同时包含两个 epoch 的实例。</p>
+<h3 id="62-整批注册">6.2 整批注册</h3>
+<ol>
+<li>应用验证目标 Body 和 ProviderPlan，调用现有 validatePlan。纯静态错误不改变原作用域。</li>
+<li>获得活动 Body 后调用 assemble。仅接收成功报告，明确标记为 FullReplace。即使原来已登记相同定义，也要按实际 generation 重新检查。</li>
+<li>取得装配后的 context。检查每个实例的 checkScope、完整键唯一性、定义版本、角色、资源和引用。装配报告与当前绑定的启用导出项应一一对应。</li>
+<li>构建所有索引，逐项调用 assess，初始化证据和调度。设备异常是有效的不可用结果，不能因此丢掉实例。若首次评估就出现意外 STALE，视为装配上下文已改变，停止发布。</li>
+<li>发布前核对来源身份，禁止在此期间运行用户回调。通过后原子替换快照，记录版本变化，最后生成通知。</li>
+<li>明确空装配可发布 READY 且 count 为 0。任何解析错误、未知实现或缺失文件都不得被解释为空清单。</li>
+</ol>
+<h3 id="63-单-provider-替换">6.3 单 Provider 替换</h3>
+<p>内部登记命令必须区分 FullReplace、ReplaceProvider、WithdrawProvider、ClearScope。AssemblyReport 本身不携带差量语义，禁止通过数组长度推断。ReplaceProvider 命令应带 scope、provider_id、expected_generation、目标配置和预期结构版本。</p>
+<table>
+<thead>
+<tr>
+<th>时点</th>
+<th>C 上更换 jaw_provider 的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>提交前</td>
+<td>假设旧 generation 为 4，所有八项可见</td>
+</tr>
+<tr>
+<td>准备</td>
+<td>验证原目标存在、代次匹配，拒绝同时更换多个 Provider 的单项请求</td>
+</tr>
+<tr>
+<td>替换成功</td>
+<td>Assembler 返回新 generation 下的两项。新值只要求与旧值不同且按来源单调增加，不假定恰好加一</td>
+</tr>
+<tr>
+<td>候选表</td>
+<td>删除旧两项及其所有边、到期项，保留其余六项。插入新两项并评估。若同时有其他来源变化，同批处理</td>
+</tr>
+<tr>
+<td>发布后</td>
+<td>共八项。旧键查得 STALE，新键可查。不产生给其他六项的伪状态变化</td>
+</tr>
+<tr>
+<td>新实现只导出 open</td>
+<td>同样先删除全部旧项，再登记一项，最终七项。不得保留旧 close</td>
+</tr>
+</tbody>
+</table>
+<p>新增 Provider 首版可以通过全量 reload 完成，代价是已有实现也会生成新代次。只替换已有 Provider 时必须走局部路径。Provider 进入 FAULT 不撤销实例，退役才撤销。显式撤销还要更新实际装配意图，防止下次自动对账把已退役项重新加入。</p>
+<h3 id="64-事务边界与失败处理">6.4 事务边界与失败处理</h3>
+<table>
+<thead>
+<tr>
+<th>已发生的事实</th>
+<th>正确处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>预检不通过或 BodyManager 因忙碌拒绝切换</td>
+<td>原身体和实现未变，保留旧 READY。返回失败原因</td>
+</tr>
+<tr>
+<td>同身体中 prepare 失败，原实现仍在</td>
+<td>丢弃候选，与当前快照核对后继续旧集合</td>
+</tr>
+<tr>
+<td>切到新身体成功，后续 assemble 失败</td>
+<td>清除旧 scope、索引、计时和缓存，发布新 scope 的 PENDING，禁止继续使用旧项</td>
+</tr>
+<tr>
+<td>Assembler 已成功替换并退役旧实现，Registry 建表失败</td>
+<td>原实例物理身份已经失效。发布 INVALID，隔离旧表，重新装配或从可信完整清单恢复</td>
+</tr>
+<tr>
+<td>设备状态已被 BodyManager 接受，增量评估出错</td>
+<td>立即尝试同一上下文全量重评。仍失败则 INVALID，保留 source_accepted 标记，禁止回滚设备事实</td>
+</tr>
+<tr>
+<td>同一身体 ID 再激活</td>
+<td>以当前 epoch 判断。同一活动项的幂等激活无变化，停用后重激活必须换作用域</td>
+</tr>
+<tr>
+<td>当前身体停用</td>
+<td>清除活动索引和计时，显式退役原实现，发布 EMPTY，旧通知只用于审计</td>
+</tr>
+</tbody>
+</table>
+<p>本版优先兼容现有 Assembler 的“先切换、后返回报告”行为。跨模块不会天然形成事务。若未来需要无间隙热替换，需单独设计 prepare、commit、abort 接口，本版不作该保证。</p>
+<h2 id="7-自动更新机制">7. 自动更新机制</h2>
+<h3 id="71-触发源与一致性保证">7.1 触发源与一致性保证</h3>
+<table>
+<thead>
+<tr>
+<th>触发源</th>
+<th>如何获知</th>
+<th>定位与动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>设备状态提交</td>
+<td>Runtime 包装 applyStateUpdate，成功后立即同步</td>
+<td>以设备 ID 命中 by_device。所有被接受的版本变化都要重评，不能只比较健康状态</td>
+</tr>
+<tr>
+<td>Provider 自身变化</td>
+<td>每个 tick 和实时查询前通过 context 比对 ProviderSnapshot</td>
+<td>同 generation 的 phase、revision 或采样时间变化命中该实现。换代必须走结构更新</td>
+</tr>
+<tr>
+<td>服务状态提交</td>
+<td>submitServiceState 接受后同步</td>
+<td>同约 online 变化只重评相关项。服务条目暂缺为 UNKNOWN，明确离线为 UNAVAILABLE</td>
+</tr>
+<tr>
+<td>契约变化</td>
+<td>服务同 ID 不同精确契约</td>
+<td>用 by_service_id 查原实例，保留 STALE 诊断并要求重新装配。不能把新版本静默塞给旧绑定</td>
+</tr>
+<tr>
+<td>时间边界</td>
+<td>运行入口调用 tick(now)，或实时查询前推进虚拟时钟</td>
+<td>只提取当前令牌且到期的实例，无变化也能触发过期</td>
+</tr>
+<tr>
+<td>身体、实现身份变化</td>
+<td>每次同步先核对 session、BodyId、epoch、Provider 集合及 generation</td>
+<td>身体改变则整表失效。未通过入口的 Provider 增删或换代须重新获取完整装配结果</td>
+</tr>
+<tr>
+<td>更新遗漏或绕过入口</td>
+<td>当前来源快照与上一次成功发布的来源记录不一致</td>
+<td>同作用域下通过逐来源差异补算。身份、成员不确定时停止输出并重建</td>
+</tr>
+</tbody>
+</table>
+<p>同步动作由提交入口自动触发，普通应用无需逐个调用 assess。对外部独立改变的 Provider，本版承诺最迟在下一次 tick 或实时读取前反映。程序没有运行事件循环时不能承诺墙钟毫秒级响应。每次 tick 只能看到当前终值，若某实现两次轮询之间故障后又恢复，单靠轮询无法重建故障历史。需要完整历史的来源必须逐条上报、按序审计。</p>
+<h3 id="72-变更封装和去重">7.2 变更封装和去重</h3>
+<p>SourceChange 包含 kind、scope、source_key、source_revision、sample_time、received_at、sequence、cause 与可选关联 ID。变更只指示“哪里可能变化”，最终评估读取可信快照。不能将事件里的 available 值直接写入注册表。</p>
+<ul>
+<li>设备事件的原始 source、seq 和时间校验交给 BodyManager。Registry 使用接受后的设备 revision，不能把设备事件序号与身体版本混为一谈。</li>
+<li>Provider 的对账字段至少包括 id、epoch、generation、phase、revision、sample_time。相同版本且内容相同的通知丢弃。相同版本内容冲突时记录协议错误，重取可信状态，不能继续沿用旧 AVAILABLE。</li>
+<li>服务同一身份的 revision 必须单调递增，sample_time 不得倒退。相同版本相同内容为幂等。服务重启后若版本从零开始，要求显式重置来源并重建相关 Provider 绑定，不能把版本回退当作一次普通更新。</li>
+<li>旧会话、旧身体、旧代次的事件只记审计，不删除新条目。来源版本跳跃时以当前完整快照对账。缺少可靠快照则进入 INVALID。</li>
+<li>一次公开写调用默认构成一批。多个来源可在同一次 tick 中共同命中。结构变化先处理，运行状态只作用于新表中仍存在的实例。多条输入的审计记录不能因合并最终状态而删除。</li>
+</ul>
+<h3 id="73-一轮同步步骤">7.3 一轮同步步骤</h3>
+<ol>
+<li><strong>固定时间。</strong> 接收非递减的虚拟毫秒时间。时间回退直接拒绝，不改变已发布版本。先处理已到达的身份与生命周期变化。</li>
+<li><strong>取得上下文。</strong> 由 Assembler.context 取得本轮唯一 AssessmentContext。对照当前注册作用域，先处理无身体、换身体、Provider 集合异常等情况。</li>
+<li><strong>建立候选结构。</strong> 若有完整或局部报告，在副本中按第 6 章更新成员和索引。收集新增项，移除被撤销键的计时令牌。</li>
+<li><strong>定位变化。</strong> 比较设备、实现和服务的当前证据与上次记录，合入显式事件、策略改变及到期项。使用所有相关反向桶求并集。与候选表有效键取交集，加入新增实例。</li>
+<li><strong>重评。</strong> 受影响键稳定排序，每个键仅调用一次 assess。保留所有 Reason 和 typed_evidence，不复用请求参数。记录最早未来检查时间。</li>
+<li><strong>失败保护。</strong> 检查源身份、候选索引与评估结果。错误结果与合法的 UNAVAILABLE 有明确区别。不能完成可靠增量时执行全量核对。仍不可信则隔离。</li>
+<li><strong>提交。</strong> 原子替换本轮快照、来源记录及调度状态。只在数据变化时增加版本，生成单一 ChangeBatch 和 UpdateReceipt。</li>
+<li><strong>通知。</strong> 结束写入阶段后交付已提交的差异。回调再次请求写入时延至下一轮。禁止回调在构表期间读取候选数据。</li>
+</ol>
+<h3 id="74-到期调度与时钟">7.4 到期调度与时钟</h3>
+<p>沿用现有 m_max_age 的统一时限语义。基线默认关闭，启用时取正整数毫秒，0 拒绝。设备依据 m_last_update，Provider 与服务依据自身 sample_time。当前模拟 Provider 只有准备时刻的采样值，启用时限后若无新自检证据，它也会过期。不能用轮询时间冒充新的自检或设备采样。</p>
+<table>
+<thead>
+<tr>
+<th>样本情况</th>
+<th>当前处理</th>
+<th>下一次调度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>时间有效，启用 maxAge</td>
+<td>now 小于 sample_time 加 maxAge 时有效</td>
+<td>到达边界立即检查，等于边界即过期</td>
+</tr>
+<tr>
+<td>已过期</td>
+<td>由 assess 返回 UNKNOWN 或更高优先级状态，保留证据原因</td>
+<td>不得把过去的时间重新压入队列，等待新证据或其他未来边界</td>
+</tr>
+<tr>
+<td>采样时间在未来</td>
+<td>当前为 UNKNOWN</td>
+<td>在可信来源允许保留该样本时，安排 sample_time 重新检查</td>
+</tr>
+<tr>
+<td>时间缺失</td>
+<td>UNKNOWN</td>
+<td>等待新来源状态，不忙等</td>
+</tr>
+<tr>
+<td>maxAge 关闭</td>
+<td>不因自然老化失效，未来样本仍不能放行</td>
+<td>只保留未来样本的重新检查点</td>
+</tr>
+<tr>
+<td>加法会超过时间类型上限</td>
+<td>使用经校验的差值比较，不允许整数回绕</td>
+<td>超出可表达时间的边界不入队，保留诊断</td>
+</tr>
+</tbody>
+</table>
+<p><strong>不能直接复用 valid_until 作为唯一调度依据。</strong> 现有 assess 将所有可计算的期限取最小值，其中可能已有过期值。调度器应从实例实际引用的设备、Provider 与服务采样记录中，逐一求出严格大于 now 的最早边界。时效检查逻辑建议与现有评估函数抽取为共用规则。调度器只决定何时重评，最终状态仍由 assess 产生。</p>
+<p>每个实例最多有一个有效调度令牌。推荐有序集合加按键反查，也可用最小堆与失效令牌。重评后替换令牌，撤销时取消，换身体时清空。若选择惰性删除，物理队列超过有效项两倍加 64 时重建。时间一次跨过多个边界时按当前 now 直接重评一次，不回放没有实际观测的中间状态。</p>
+<p><strong>边界例子</strong>　maxAge 为 100 ms，夹爪 Provider 在 10 ms 自检，设备在 40 ms 更新。109 ms 时有效，110 ms 实现先过期，整个实例 UNKNOWN。下个检查点为 140 ms，而不是再调度 110 ms。若 120 ms 时收到新的实现自检，设备未过期，状态可恢复。140 ms 时设备过期，再次变为 UNKNOWN。若 139 ms 设备更新，则旧 140 ms 令牌失效，下一边界改为 220 ms。</p>
+<h3 id="75-可用性规则">7.5 可用性规则</h3>
+<table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>结果</th>
+<th>注册中心处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>STALE</td>
+<td>身份失效或服务契约被替换。旧作用域记录只供历史查询</td>
+</tr>
+<tr>
+<td>2</td>
+<td>UNAVAILABLE</td>
+<td>设备或实现故障、确认离线等。保留成员及具体原因</td>
+</tr>
+<tr>
+<td>3</td>
+<td>UNKNOWN</td>
+<td>缺证据、未就绪、过期、必要限制未知</td>
+</tr>
+<tr>
+<td>4</td>
+<td>RESTRICTED</td>
+<td>告警或降级。首版拒绝普通请求</td>
+</tr>
+<tr>
+<td>5</td>
+<td>BUSY</td>
+<td>正在工作或正在停止。不得自动换实现</td>
+</tr>
+<tr>
+<td>6</td>
+<td>AVAILABLE</td>
+<td>具备局部依赖条件，尚需逐次参数与后续执行校验</td>
+</tr>
+</tbody>
+</table>
+<p>业务状态按 V0.0.2 原规则决定。只缓存不带请求的 Assessment。请求的目标开度、位姿、帧时效、对象与参数单位必须逐次验证。某次请求超出范围时不改变 registry_revision、实例身份或可用性，除非读前同步确实发现了新的来源变化。</p>
+<h2 id="8-快照通知与异常恢复">8. 快照、通知与异常恢复</h2>
+<h3 id="81-变更批次">8.1 变更批次</h3>
+<p>ChangeBatch 包含 scope_before、scope_after、revision_before、revision_after、structure_revision、committed_at、trigger_ids、changes 和可选 requires_resync。每条变化含类型、旧键、新键、原状态、新状态、原因及证据版本。订阅者可按定义、Provider、设备、事件类型筛选。</p>
+<table>
+<thead>
+<tr>
+<th>事件</th>
+<th>触发条件</th>
+<th>防止误报</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ScopeChanged</td>
+<td>激活、切换或停用</td>
+<td>批内先交付作用域变化，再交付移除及新增</td>
+</tr>
+<tr>
+<td>Removed / Added</td>
+<td>完整实例键消失或出现</td>
+<td>代次替换按先移除后新增，禁止发成同一实例恢复</td>
+</tr>
+<tr>
+<td>AvailabilityChanged</td>
+<td>同键的主状态改变</td>
+<td>一轮内只报告提交前与提交后的差异，同时保留全部新原因</td>
+</tr>
+<tr>
+<td>ReasonsChanged</td>
+<td>主状态未变但原因集合发生语义变化</td>
+<td>以状态、角色、源 ID、错误码比较，忽略纯时间和版本漂移</td>
+</tr>
+<tr>
+<td>EvidenceRefreshed</td>
+<td>只有证据版本、采样或期限变化</td>
+<td>默认订阅不发送，诊断订阅可选</td>
+</tr>
+<tr>
+<td>RegistryInvalidated / ResyncRequired</td>
+<td>视图不可用、通知丢失或订阅队列溢出</td>
+<td>告知订阅方重取快照。不得伪造某个设备已故障</td>
+</tr>
+</tbody>
+</table>
+<p>同一批先按作用域、移除、新增、状态、原因、证据排序，各组内部按实例稳定键排序。新增项携带初始状态，不重复发状态变化。通知发生在提交之后。订阅者异常只影响自身交付，记录错误并继续其他订阅者，不能撤销提交。</p>
+<p>快照版本可以因订阅过滤自然跳号，不能仅凭跳号断言事件丢失。需要可靠消费时，订阅令牌维护独立 delivery_sequence，从 1 开始。订阅初始化在同一串行轮次取得基线快照和后续订阅令牌。首期同步有序投递，慢回调应由适配层另行排队。若采用有界队列，溢出必须触发明确的重同步标志，禁止静默遗失更新。</p>
+<h3 id="82-查询一致性与诊断">8.2 查询一致性与诊断</h3>
+<ul>
+<li>一次查询只使用一个 RegistrySnapshot。调用者若需多次查询期间版本不变，应固定同一快照。跨版本保留的句柄在使用前必须重新核对。</li>
+<li>状态记录中的 m_versions 是现有展示字段，不能直接充当类型化依赖键。RegistryEntry 单独维护来源类别、完整身份、版本、采样时间与有效期，避免角色名及 ID 拼接冲突。</li>
+<li>更新阶段禁止外部回调和设备 I/O。若发生重入写请求，返回延迟处理回执或明确拒绝。单个实现只能选择一种行为。首版选择延迟入下一轮，不在原回调中递归执行。</li>
+<li>对账发现 index 不完整时，先从有效实例重建索引并全量评估。若实例清单本身已不可信，重新获取成功的完整装配结果后再恢复 READY。</li>
+<li>诊断记录应包含触发源、原始输入序号、受影响键数、实际评估次数、免重评数量、构表耗时、到期项数、全量回退次数、拒绝或隔离原因。首版以可测试计数为准，不承诺特定机器上的实时性能。</li>
+</ul>
+<h3 id="83-错误契约">8.3 错误契约</h3>
+<table>
+<thead>
+<tr>
+<th>错误码</th>
+<th>场景</th>
+<th>调用方动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BODY_NOT_ACTIVE、BODY_STALE_EPOCH</td>
+<td>无活动身体或旧身体句柄</td>
+<td>读取当前 scope</td>
+</tr>
+<tr>
+<td>NO_CAPABILITY</td>
+<td>当前 READY 下没有兼容操作</td>
+<td>查询其他定义或改变方案</td>
+</tr>
+<tr>
+<td>REGISTRY_PENDING、REGISTRY_INVALID、REGISTRY_CLOSED</td>
+<td>当前不能提供可信结果</td>
+<td>查看诊断，等待装配或恢复</td>
+</tr>
+<tr>
+<td>REGISTRY_REVISION_CONFLICT</td>
+<td>结构写入基于过时版本</td>
+<td>重新读结构后再决定</td>
+</tr>
+<tr>
+<td>REGISTRY_DUPLICATE_INSTANCE、REGISTRY_SCOPE_MISMATCH</td>
+<td>重复键或跨作用域数据</td>
+<td>拒绝候选，核对来源是否已改变</td>
+</tr>
+<tr>
+<td>REGISTRY_INDEX_INCONSISTENT</td>
+<td>正反依赖或定义桶不一致</td>
+<td>从可信成员全量重建</td>
+</tr>
+<tr>
+<td>PROVIDER_STALE_GENERATION、PROVIDER_RETIRED</td>
+<td>旧实现引用</td>
+<td>重新查找，不自动转发</td>
+</tr>
+<tr>
+<td>SERVICE_STALE_UPDATE、SOURCE_VERSION_CONFLICT</td>
+<td>服务回退或同版本不同内容</td>
+<td>丢弃旧事件或重新对账</td>
+</tr>
+<tr>
+<td>CLOCK_REGRESSION、INVALID_MAX_AGE</td>
+<td>虚拟时间倒退或时限非法</td>
+<td>拒绝本次输入，不改变策略</td>
+</tr>
+<tr>
+<td>RESYNC_REQUIRED</td>
+<td>订阅缺口</td>
+<td>重新取得最新快照与订阅基线</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-运行轨迹示例">9. 运行轨迹示例</h2>
+<p>假设已激活 C，运行代次为 7，五个实现均健康，未设置自动过期。R 表示 registry_revision，S 表示 structure_revision。下表每行是一轮独立提交，未列出的状态保持不变。</p>
+<table>
+<thead>
+<tr>
+<th>轮次</th>
+<th>输入</th>
+<th>R / S</th>
+<th style="text-align: right;">当前实例</th>
+<th style="text-align: right;">assess 次数</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>首次成功装配 C</td>
+<td>1 / 1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8</td>
+<td>八项 AVAILABLE</td>
+</tr>
+<tr>
+<td>2</td>
+<td>gripper_main 进入 BUSY</td>
+<td>2 / 1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
+<td>夹爪开闭两项 BUSY</td>
+</tr>
+<tr>
+<td>3</td>
+<td>同一设备提交重复序号</td>
+<td>2 / 1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
+<td>BodyManager 拒绝，无通知</td>
+</tr>
+<tr>
+<td>4</td>
+<td>夹爪确认空闲并上报 FAULT</td>
+<td>3 / 1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
+<td>两项 UNAVAILABLE</td>
+</tr>
+<tr>
+<td>5</td>
+<td>仅刷新夹爪温度，故障未消除</td>
+<td>4 / 1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
+<td>原状态不变，仅证据更新</td>
+</tr>
+<tr>
+<td>6</td>
+<td>自检确认健康且空闲</td>
+<td>5 / 1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
+<td>两项恢复 AVAILABLE</td>
+</tr>
+<tr>
+<td>7</td>
+<td>只替换 jaw_provider</td>
+<td>6 / 2</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
+<td>旧两项移除，新两项加入</td>
+</tr>
+<tr>
+<td>8</td>
+<td>旧 generation 的故障通知迟到</td>
+<td>6 / 2</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0</td>
+<td>审计留痕，无状态变化</td>
+</tr>
+<tr>
+<td>9</td>
+<td>sim_vision 确认离线</td>
+<td>7 / 2</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td>仅 scene.observe 不可用</td>
+</tr>
+<tr>
+<td>10</td>
+<td>切到 D 且新作用域服务初始化健康</td>
+<td>8 / 3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td>旧八项失效，新两项可用</td>
+</tr>
+</tbody>
+</table>
+<p>本表的 assess 次数仅统计注册中心缓存重评，不包括外部逐请求的 evaluateRequest，也不将输入快照复制计为评估。正确性优先于减少重评次数，遇到身份冲突时必须执行安全回退。</p>
+<h2 id="10-验收矩阵">10. 验收矩阵</h2>
+<p>以下为未来实现的验收规格，并非测试运行结果。用例默认每轮只注入表中指定的变化。模拟 Provider 需增加可控的自检时间、运行故障及版本输入。多设备、多实现、索引故障和通知缺口采用独立测试夹具。</p>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>范围</th>
+<th>输入</th>
+<th>预期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R01</td>
+<td>装配</td>
+<td>首次登记 A、B、C、D、custom</td>
+<td>实例数依次为 6、6、8、2、0，空表为 READY</td>
+</tr>
+<tr>
+<td>R02</td>
+<td>装配</td>
+<td>未激活时查询</td>
+<td>EMPTY，返回 BODY_NOT_ACTIVE</td>
+</tr>
+<tr>
+<td>R03</td>
+<td>装配</td>
+<td>报告含重复 InstanceKey</td>
+<td>拒绝整批，返回冲突键</td>
+</tr>
+<tr>
+<td>R04</td>
+<td>装配</td>
+<td>将旧 epoch 实例混入候选</td>
+<td>拒绝，不产生跨身体索引</td>
+</tr>
+<tr>
+<td>R05</td>
+<td>查询</td>
+<td>同一操作两个实现和两个次版本</td>
+<td>按最低版本筛选，全部合格实现稳定排序</td>
+</tr>
+<tr>
+<td>R06</td>
+<td>查询</td>
+<td>存在兼容项但全部忙碌</td>
+<td>matched_count 非零，可用列表为空</td>
+</tr>
+<tr>
+<td>R07</td>
+<td>查询</td>
+<td>D 请求 jaw.close</td>
+<td>NO_CAPABILITY，区别于暂不可用</td>
+</tr>
+<tr>
+<td>R08</td>
+<td>查询</td>
+<td>C 请求开度 0.11 m</td>
+<td>OUT_OF_RANGE，状态及版本不受该请求改变</td>
+</tr>
+<tr>
+<td>R09</td>
+<td>索引</td>
+<td>构建 C 的完整依赖表</td>
+<td>8 个实例，设备、Provider、服务主边分别 7、8、1</td>
+</tr>
+<tr>
+<td>R10</td>
+<td>索引</td>
+<td>夹爪开闭共享设备</td>
+<td>一个设备桶包含两个不同实例键</td>
+</tr>
+<tr>
+<td>R11</td>
+<td>索引</td>
+<td>同一实现的两个角色合法共用设备</td>
+<td>正向保留角色，反向只命中一次</td>
+</tr>
+<tr>
+<td>R12</td>
+<td>索引</td>
+<td>一个融合操作依赖两台设备</td>
+<td>任意一台变化均命中该项，同时变化仅评估一次</td>
+</tr>
+<tr>
+<td>R13</td>
+<td>索引</td>
+<td>两个 Provider 共用设备</td>
+<td>设备故障影响两实现，单实现故障仅影响本实现</td>
+</tr>
+<tr>
+<td>R14</td>
+<td>索引</td>
+<td>臂状态变化且工具仅有安装关系</td>
+<td>只重评 arm.move 和 arm.hold</td>
+</tr>
+<tr>
+<td>R15</td>
+<td>索引</td>
+<td>模拟删除一条反向边</td>
+<td>verify 检出并从可信实例重建</td>
+</tr>
+<tr>
+<td>R16</td>
+<td>更新</td>
+<td>C 夹爪 BUSY → STOPPING → IDLE</td>
+<td>每轮两项重评，前两轮保持 BUSY，第三轮恢复</td>
+</tr>
+<tr>
+<td>R17</td>
+<td>更新</td>
+<td>A 非关键相机确认失联</td>
+<td>仅相机采集 UNAVAILABLE，视觉服务独立</td>
+</tr>
+<tr>
+<td>R18</td>
+<td>更新</td>
+<td>服务暂缺、显式离线、恢复</td>
+<td>依次为 UNKNOWN、UNAVAILABLE、AVAILABLE</td>
+</tr>
+<tr>
+<td>R19</td>
+<td>更新</td>
+<td>同 ID 服务契约改变</td>
+<td>原实例 STALE 或隔离待重装，不能静默换约</td>
+</tr>
+<tr>
+<td>R20</td>
+<td>更新</td>
+<td>设备和 Provider 同一批命中夹爪</td>
+<td>两项各评估一次，保留多来源原因</td>
+</tr>
+<tr>
+<td>R21</td>
+<td>更新</td>
+<td>设备仅更新有效遥测</td>
+<td>运行证据更新，结构版本不变，不发恢复通知</td>
+</tr>
+<tr>
+<td>R22</td>
+<td>更新</td>
+<td>设备拒绝旧序号</td>
+<td>无重评，无注册版本变化</td>
+</tr>
+<tr>
+<td>R23</td>
+<td>更新</td>
+<td>未经过统一入口的合法设备更新</td>
+<td>下一次对账检出并刷新，不能永久漏更新</td>
+</tr>
+<tr>
+<td>R24</td>
+<td>更新</td>
+<td>同版本不同服务内容</td>
+<td>诊断并重取可信状态，无法确认则隔离</td>
+</tr>
+<tr>
+<td>R25</td>
+<td>时间</td>
+<td>maxAge 关闭且时间推进</td>
+<td>不因自然老化触发重评</td>
+</tr>
+<tr>
+<td>R26</td>
+<td>时间</td>
+<td>样本期限前一毫秒和恰好到期</td>
+<td>前者有效，后者 UNKNOWN</td>
+</tr>
+<tr>
+<td>R27</td>
+<td>时间</td>
+<td>实现和设备先后过期</td>
+<td>只调度未来边界，不在过去的最小期限空转</td>
+</tr>
+<tr>
+<td>R28</td>
+<td>时间</td>
+<td>到期前更新某一来源</td>
+<td>旧令牌失效，按所有来源重算下一检查点</td>
+</tr>
+<tr>
+<td>R29</td>
+<td>时间</td>
+<td>跨多个期限一次推进</td>
+<td>每个受影响键最多重评一次</td>
+</tr>
+<tr>
+<td>R30</td>
+<td>时间</td>
+<td>未来样本、缺时标、时间倒退、期限溢出</td>
+<td>来源不能误放行，倒退被拒绝，溢出不回绕</td>
+</tr>
+<tr>
+<td>R31</td>
+<td>时间</td>
+<td>maxAge 从关闭改为开启，再关闭</td>
+<td>两次均全量重评并重建调度。零时限被拒绝</td>
+</tr>
+<tr>
+<td>R32</td>
+<td>替换</td>
+<td>C 局部替换 jaw_provider</td>
+<td>保留其他六项身份，只更新目标两项</td>
+</tr>
+<tr>
+<td>R33</td>
+<td>替换</td>
+<td>两项导出变为一项，再变成零项</td>
+<td>最终实例数 7、6，旧索引及计时项全部清除</td>
+</tr>
+<tr>
+<td>R34</td>
+<td>替换</td>
+<td>迟到的旧 generation 退役事件</td>
+<td>不能删除新实例</td>
+</tr>
+<tr>
+<td>R35</td>
+<td>替换</td>
+<td>同身体准备阶段失败</td>
+<td>核实旧实现尚在后保留原表</td>
+</tr>
+<tr>
+<td>R36</td>
+<td>替换</td>
+<td>实现已提交但新索引失败</td>
+<td>进入 INVALID，禁止旧结果继续可用</td>
+</tr>
+<tr>
+<td>R37</td>
+<td>切换</td>
+<td>忙碌时切换被拒绝</td>
+<td>原作用域和当前实例保留</td>
+</tr>
+<tr>
+<td>R38</td>
+<td>切换</td>
+<td>A → B → A，三次激活成功</td>
+<td>首轮 A 句柄均失效，逻辑 ID 重复无影响</td>
+</tr>
+<tr>
+<td>R39</td>
+<td>切换</td>
+<td>切到新身体后装配失败</td>
+<td>新作用域 PENDING，旧表仅供审计</td>
+</tr>
+<tr>
+<td>R40</td>
+<td>切换</td>
+<td>停用后收到旧设备及过期事件</td>
+<td>保持 EMPTY，活动索引为空</td>
+</tr>
+<tr>
+<td>R41</td>
+<td>通知</td>
+<td>状态未变但来源故障原因增加</td>
+<td>发布 ReasonsChanged，保留全部原因</td>
+</tr>
+<tr>
+<td>R42</td>
+<td>通知</td>
+<td>回调发起写入，另一订阅者抛异常</td>
+<td>下轮处理写入，其余订阅者仍看到完整提交</td>
+</tr>
+<tr>
+<td>R43</td>
+<td>通知</td>
+<td>订阅过滤导致版本跳号</td>
+<td>不误报丢失。真实投递缺口触发重同步</td>
+</tr>
+<tr>
+<td>R44</td>
+<td>恢复</td>
+<td>状态源已提交而增量评估报错</td>
+<td>全量恢复或隔离，回执明确源已接受</td>
+</tr>
+<tr>
+<td>R45</td>
+<td>一致性</td>
+<td>保存旧快照后提交新状态</td>
+<td>旧视图不变，新视图条目和索引同一版本</td>
+</tr>
+<tr>
+<td>R46</td>
+<td>一致性</td>
+<td>随机重放设备、服务、替换与时钟变化</td>
+<td>每轮增量结果与同一上下文全量重算一致</td>
+</tr>
+</tbody>
+</table>
+<h3 id="增量正确性对照">增量正确性对照</h3>
+<p>测试方在同一个上下文中另行遍历所有实例，逐项调用 V0.0.2 的 assess，作为全量对照。每轮比较实例集合、精确定义、主状态、规范化原因、依赖版本、有效期限和正反边。对未重评条目的 evaluated_at 和旧 body_revision 允许不同，前提是相关依赖指纹与时间判断一致。对照过程不得复用被测反向索引，也不计入运行时重评次数。</p>
+<p>用固定种子与虚拟时钟记录失败轮次、原始输入、当前作用域、受影响键及第一个差异。至少覆盖空表、一个设备对应多个实现、一个实例含多项依赖和重复替换。所有新测试通过的同时，V0.0.1 的 T01–T28 和 V0.0.2 的 C01–C36 必须保持通过。</p>
+<h2 id="11-后续编码顺序与交付门槛">11. 后续编码顺序与交付门槛</h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>计划模块</th>
+<th>退出条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>RegistryScope、RegistryEntry、RegistrySnapshot、DefinitionIndex</td>
+<td>读取现有完整装配结果，A 到 D 与 custom 可稳定列出和筛选</td>
+</tr>
+<tr>
+<td>2</td>
+<td>DependencyIndex、verify、解释查询</td>
+<td>C 的 16 条直接依赖边可双向核对，能回答夹爪故障影响哪些实例</td>
+</tr>
+<tr>
+<td>3</td>
+<td>CapabilityRuntime、UpdateCoordinator、ServiceStateStore</td>
+<td>受控写入自动同步，来源状态与缓存一致，重复更新不重评</td>
+</tr>
+<tr>
+<td>4</td>
+<td>ExpirySchedule、时效策略</td>
+<td>无新设备事件也能在 tick 到期时更新，旧定时项不能影响新代次</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Provider 撤销接口、局部替换、切换和恢复</td>
+<td>完成第 6 章的全部失败路径，不发布混合快照</td>
+</tr>
+<tr>
+<td>6</td>
+<td>ChangePublisher、检查工具、回归与全量对照</td>
+<td>R01–R46 逐项核验，保留自动化运行结果与失败追踪信息</td>
+</tr>
+</tbody>
+</table>
+<p><strong>建议的第一个实现切片</strong>　让 CapabilityInspector 使用现有 C 装配报告创建只读注册表，反查 gripper_main 得到两个键。通过原有模拟状态入口注入一次故障，观察八条记录仍在、重评数为二、可用数为六。再恢复健康，确认同两个实例键重新可用。运行该实验不需要动作执行器、世界模型或新的硬件配置。</p>
+<p><strong>版本完成条件</strong>　应用不再手工维护能力清单或逐项调用刷新。每个可见结果都能追到当前作用域中的实例、实现、设备或服务以及评估时间。一次状态变化只重评必要实例，结构或来源不可信时明确回退。所有通知只反映已提交视图。任何情况下均不下发设备动作。</p></main></body></html>

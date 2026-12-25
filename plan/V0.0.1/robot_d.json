@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "body": {
+    "id": "robot_d",
+    "name": "观察机器人",
+    "revision": "1.0.0",
+    "root_node": "base_link"
+  },
+  "devices": [
+    {
+      "id": "camera_front",
+      "name": "前置深度摄像头",
+      "type": "camera.rgbd",
+      "category": "sensor",
+      "required": true,
+      "properties": {
+        "resolution_width_px": 1280,
+        "resolution_height_px": 720,
+        "frame_rate_hz": 30
+      },
+      "limits": {
+        "min_depth_m": 0.2,
+        "max_depth_m": 5
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "base_link",
+      "name": "底座",
+      "kind": "structure"
+    },
+    {
+      "id": "camera_node",
+      "name": "前置深度摄像头节点",
+      "kind": "device",
+      "device_id": "camera_front"
+    }
+  ],
+  "mounts": [
+    {
+      "parent": "base_link",
+      "child": "camera_node",
+      "motion_type": "fixed",
+      "detachable": true,
+      "transform": {
+        "translation_m": [
+          0,
+          0,
+          0.6
+        ],
+        "rotation_xyzw": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ]
+}

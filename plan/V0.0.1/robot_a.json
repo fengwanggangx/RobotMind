@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0",
+  "body": {
+    "id": "robot_a",
+    "name": "夹爪机器人",
+    "revision": "1.0.0",
+    "root_node": "base_link"
+  },
+  "devices": [
+    {
+      "id": "camera_front",
+      "name": "前置深度摄像头",
+      "type": "camera.rgbd",
+      "category": "sensor",
+      "required": false,
+      "properties": {
+        "resolution_width_px": 1280,
+        "resolution_height_px": 720,
+        "frame_rate_hz": 30
+      },
+      "limits": {
+        "min_depth_m": 0.2,
+        "max_depth_m": 5
+      }
+    },
+    {
+      "id": "arm_main",
+      "name": "六轴机械臂",
+      "type": "arm.serial",
+      "category": "mechanism",
+      "required": true,
+      "properties": {
+        "dof": 6,
+        "reach_m": 0.8
+      },
+      "limits": {
+        "max_payload_kg": 3,
+        "max_speed_m_s": 1
+      }
+    },
+    {
+      "id": "gripper_main",
+      "name": "平行电动夹爪",
+      "type": "gripper.parallel",
+      "category": "mechanism",
+      "required": false,
+      "properties": {
+        "finger_count": 2
+      },
+      "limits": {
+        "min_opening_m": 0.02,
+        "max_opening_m": 0.1,
+        "max_payload_kg": 1.2
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "base_link",
+      "name": "底座",
+      "kind": "structure"
+    },
+    {
+      "id": "camera_node",
+      "name": "前置深度摄像头节点",
+      "kind": "device",
+      "device_id": "camera_front"
+    },
+    {
+      "id": "arm_node",
+      "name": "六轴机械臂节点",
+      "kind": "device",
+      "device_id": "arm_main"
+    },
+    {
+      "id": "gripper_node",
+      "name": "平行电动夹爪节点",
+      "kind": "device",
+      "device_id": "gripper_main"
+    }
+  ],
+  "mounts": [
+    {
+      "parent": "base_link",
+      "child": "camera_node",
+      "motion_type": "fixed",
+      "detachable": true,
+      "transform": {
+        "translation_m": [
+          0,
+          0,
+          0.6
+        ],
+        "rotation_xyzw": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "parent": "base_link",
+      "child": "arm_node",
+      "motion_type": "fixed",
+      "detachable": true,
+      "transform": {
+        "translation_m": [
+          0,
+          0,
+          0.1
+        ],
+        "rotation_xyzw": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "parent": "arm_node",
+      "child": "gripper_node",
+      "motion_type": "movable",
+      "detachable": true
+    }
+  ]
+}

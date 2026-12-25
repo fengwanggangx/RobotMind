@@ -1,0 +1,125 @@
+# RobotMind V0.0.4
+
+C++20 单进程虚拟身体与能力模型。设计基线见 [Device 与 Body](plan/RobotMind-V0.0.1.md)。原始配置和 Schema 统一保留在 [plan/V0.0.1](plan/V0.0.1)，无需复制到工作目录。没有设备驱动、能力执行或真实硬件控制。
+
+## 构建与测试
+
+使用 Visual Studio 的 x64 Developer PowerShell，确保 CMake 3.21 以上和 Ninja 在 PATH 中。构建无需联网或安装 XEngine。
+
+```powershell
+Set-Location D:\codex\RobotMind
+cmake -S . -B build-v004 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
+cmake --build build-v004 -j 3
+ctest --test-dir build-v004 --output-on-failure
+.\build-v004\BodyInspector.exe .\plan\V0.0.1\robot_d.json
+.\build-v004\BodyInspector.exe .\plan\V0.0.1\robot_a.json --simulate
+```
+
+默认只读配置，对应 LOADED / CREATED / UNKNOWN。加 `--simulate` 后使用模拟器完成离线、初始化和自检，显示 ACTIVE / READY / HEALTHY。退出码 0 表示成功，1 表示加载或激活失败，2 表示命令行参数错误。Release 版可将目录改成 build-v004-release，并指定 CMAKE_BUILD_TYPE=Release。
+
+## V0.0.4 能力解析与选择
+
+[设计](plan/RobotMind-V0.0.4.md) · [数据结构与接口](include/robotmind/capability/resolver.h) · [运行入口](include/robotmind/capability/runtime.h) · [评估与复核](src/capability/resolver.cpp) · [策略与排序键](src/capability/selection.cpp) · [测试](tests/ResolverTests.cpp)
+
+```powershell
+.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json --demo-resolver
+```
+
+示例以 0.06 m 目标开度请求 jaw.close。额定载荷要求为 0.8 kg 时选中夹爪，改为 1.3 kg 后报告 LIMIT_VIOLATION。模拟夹爪故障使原提案失效，恢复后重新选择。全程不发送动作指令。
+
+### 构造一次请求
+
+以下片段假定 runtime 已通过 activateAndAssemble 进入 Ready，now 为当前虚拟毫秒。
+
+```cpp
+ResolutionRequest req;
+req.m_request_id = "pick-1";
+req.m_requirement.m_minimum = { "jaw.close", 1, 0 };
+req.m_requirement.m_args = { { "target_opening_m", { 0.06 }, "m" } };
+req.m_requirement.m_limits = { { "rated_payload_kg", LimitKind::Interval, 0.8, "kg" } };
+Result<ResolutionDecision> decision = runtime.resolve(req, now);
+```
+
+| 调用方 | 使用约定 |
+|---|---|
+| 部署 | 构造 CapabilityRuntime 时可传 SelectionPolicy::create 验证过的策略。成本按精确定义、Provider ID 和导出 ID 覆盖。默认成本全为零。 |
+| 实时选择 | probe 返回完整报告。resolve 同时生成只读提案。先检查 Result，再检查 m_status 和 m_proposal。无合格者也是正常决策。 |
+| 多角色探测 | captureResolutionFrame 只采样一次。将同一个 Frame、各角色请求和 runtime.policy() 传给 CapabilityResolver::probe。历史 Frame 仅代表当时状态。 |
+| 筛选与排序 | 硬条件全部满足后，先匹配偏好，再按成本和 KeyOrder 升序。m_required 固定完整句柄，m_preferred 允许回退。报告的 m_candidates 按实例键排列，m_order 才是合格项排名。 |
+| 复核 | revalidate 只检查原句柄。Result 成功且 valid() 为真时使用返回的新提案。旧截止时间到达、换代、跨会话时需重新解析。 |
+| 范围 | 只判断已声明的单操作需求。资源是声明，尚未申请锁。多角色联合载荷、工具一致性、Skill 策略和执行均由后续层负责。 |
+
+S01–S39 在 ResolverTests 中运行，含固定种子 41004 的 200 轮独立排序对照。S40 由完整 CTest 中已有的模型、能力、注册表及 Inspector 回归项验证。
+
+## V0.0.3 注册中心与自动更新
+
+[设计说明](plan/RobotMind-V0.0.3.md) · [运行入口](include/robotmind/capability/runtime.h) · [快照与索引](include/robotmind/capability/registry.h) · [回归测试](tests/RegistryTests.cpp)
+
+```powershell
+.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json --demo-fault
+```
+
+此演示取双工具身体 C 的八个实例，反查 gripper_main 的两个依赖项。注入夹爪故障时可用数降为 6，恢复时回到 8。两次各重评 2 项。不发送控制命令。
+
+| 调用顺序 | 约定 |
+|---|---|
+| 准备 | BodyManager 先加载身体，生命周期长于 CapabilityRuntime。运行入口独占本次装配器，所有操作串行执行 |
+| 装配 | activateAndAssemble 预检、切换并建表。reload 全量重装。replaceProvider 和 withdrawProvider 使用 scope、provider_id、generation 和结构版本，局部更新不覆盖其他实现 |
+| 写入 | applyDeviceUpdate 和 submitServiceState 成功后同步重评。检查 Result 与回执中的 mode、source_accepted、diagnostics，源写入和派生表发布可能有不同结果 |
+| 读取 | read(now) 先同步再返回视图。snapshot() 仅获取上次提交的不可变版本。使用视图的 find、list、get、explain、dependencies 和 dependents。跨轮次保留完整 InstanceHandle |
+| 时钟 | tick(now) 对账和处理到期项。虚拟时间以毫秒计，必须单调不减。setMaxAge 默认关闭。没有后台线程，调用者要推进时钟，获取快照不会自动刷新采样时间 |
+| 通知 | subscribe 同时返回基线和令牌。默认过滤纯证据刷新，按订阅者独立计序。回调读取 ChangeBatch 的前后快照，回调写请求延至下一轮。投递异常后的下一次更新附 ResyncRequired |
+| 恢复 | PENDING 或 INVALID 时禁止使用旧可用结果。核实源后 reload 或 recover。需要修正装配时用新的完整配置。deactivate 受身体空闲约束，close 停止能力管理，不替代设备停机 |
+
+当前以单个 Runtime 会话为身份边界。重评复用 CapabilityInstance.assess，依赖索引仅缩小重评集合。每次对账仍需采集完整源快照，发布时复制候选视图。服务缺乏证据时将 online 设为空值，明确离线时设为 false。服务重启或换约需显式重新装配。实时状态变化只保证在写入成功返回或下次 tick / read 前被观察到，无法追补轮询间隔内的瞬态故障。
+
+## V0.0.2 能力检查
+
+[设计基线](plan/RobotMind-V0.0.2.md) · [装配清单](configs/providers.json) · [测试](tests/capability.cpp)
+
+```powershell
+.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json
+.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_a.json .\configs\providers.json --jaw-close-m 0.065
+```
+
+检查器使用模拟自检，显示实例、依赖、资源和约束来源。A、B、C、D、custom 的实例数分别为 6、6、8、2、0。带 --jaw-close-m 时只校验夹爪目标开度，单位为米。0.065 在 A 与 C 上通过，0.11 超出上限，B 与 D 缺少该操作。拒绝或装配失败返回 1，命令行格式错误返回 2。整个过程不发出动作。
+
+| 入口 | 使用方式 |
+|---|---|
+| [CapabilityDefinition](include/robotmind/capability/definition.h) | standardDefinitions 提供八个精确 1.0 契约。Argument 以名称、强类型值和单位传入，长度用 m，线速度用 m/s，无单位传空字符串 |
+| [IProvider](include/robotmind/provider/provider.h) | describe、validateBinding、prepare、describeOffers、getSnapshot、retire。通过 simulationInput 获取五个模拟实现描述及模拟视觉服务 |
+| [CapabilityAssembler](include/robotmind/capability/assembler.h) | 生命周期短于关联的 BodyManager。validatePlan 做静态预检。assemble 原子替换整批。replaceProvider 只接收一个现有 provider_id 的清单并只返回替换项，其余实例保持有效 |
+| [CapabilityInstance](include/robotmind/capability/instance.h) | 通过 assess 获取单次就绪状态。evaluateRequest 另行检查契约、参数、证据和范围。保留其所属 AssemblyReport 或按值复制实例 |
+
+装配文件 schema_version 固定为 1.0。bodies 按身体 ID 索引，每项含 revision 和 providers。空数组明确表示无实现。单项必填 provider_id、type_id、exports，按角色填写 devices、services。可选 limits 按定义的维度名收窄，例如夹爪的 `"limits":{"opening_m":{"unit":"m","min":0.03,"max":0.09}}`。数值范围默认含端点。离散集合由 choices 取交集，布尔权限由 allowed 取逻辑与。实现目录在 [模拟适配层](src/adapters/sim/provider.cpp)，配置不会自动加载动态库。
+
+每次检查都应通过 assembler.context 获取当前代次、设备、服务和实现状态。上下文为一次性值快照，旧上下文只能用于历史重放，不能证明当前可用性。now、maxAge、服务和设备采样时间采用同一虚拟毫秒时基。maxAge 缺省不启用过期计时。通过 snapshot 评估的 AVAILABLE 和请求的 ELIGIBLE 均不包含资源锁、安全授权或任务成功。V0.0.3 再接入动态注册和自动刷新。
+
+## 身体模型开发入口
+
+| 路径 | 用途 |
+|---|---|
+| [core/types.h](include/robotmind/core/types.h) | 强类型 ID、错误结果、递归属性。整数使用 int64_t |
+| [device/device.h](include/robotmind/device/device.h) | 设备描述、三维状态、诊断与状态更新 |
+| [body/body.h](include/robotmind/body/body.h) | 身体、节点、拓扑、配置加载和验证接口 |
+| [body/manager.h](include/robotmind/body/manager.h) | 身体登记、激活、切换与快照 |
+| [loader.cpp](src/adapters/json/loader.cpp) | UTF-8 解析、Schema 校验、领域对象转换 |
+| [validator.cpp](src/body/validator.cpp) | 物理属性、图结构和引用校验 |
+| [model.cpp](tests/model.cpp) | T01–T28 行为检查及扩展回归用例 |
+
+BodyLoader 加载后，检查 Result.ok() 再访问 value() 或 error()。validateFile 对格式错误报告首处错误，进入语义校验后汇总多个问题。程序内 BodyConfig 输入需由调用者提供合法的类型化字段，直接走语义校验。CMake 将原 Schema 使用的局部引用与 const 约束映射到 RapidJSON 支持的 draft-04 表达并嵌入构建产物。更新原 Schema 时需复核关键字兼容性。
+
+BodyManager 在单线程事件循环中使用。调用方串行执行读写。Body 和 Device 采用独立的只读值快照，代替额外的 Snapshot 和 View 包装类。使用引用访问器时先保留快照对象。设备状态通过 applyStateUpdate 统一提交。source 固定为 simulator，seq 按设备和代次递增，sample_time 是虚拟毫秒时标，遥测按整组替换。失联由模拟事件显式通知，未实现后台心跳计时器。切换要求所有设备均确认 IDLE，重复激活同一身体保持原代次。
+
+## 复用与来源
+
+基于本机 XEngine 版本 eb38bdc。仅迁入与领域无关的部分。
+
+- 解析器复用已从 XEngine 适配的 container::with 和 container::try_vfind，进行允许集合、排除句柄与成本覆盖查询。排序沿用 RobotMind 的 KeyOrder。
+- [双向索引](src/capability/index.cpp) 沿用 system/CSubscriptionMgr 的正反向去重、反查和空桶清理方法，将行情标识改为强类型来源与实例键。
+- [到期调度](src/capability/registry.cpp) 参考 timer/CTimerManager 的时间与任务标识排序以及失效检查。使用调用方提供的虚拟时间和可直接删除的有序表，无 XEngine 后台线程及墙钟依赖。
+
+- [common/numeric.h](include/robotmind/common/numeric.h) 从 XEngine/common/utility.h 提取 to_number，用于严格解析命令行宽度并拒绝尾随字符。
+- [common/container.h](include/robotmind/common/container.h) 改编自 XEngine/common/container.h。保留 with、try_vfind 和 remove_at，使用 C++20 requires 区分关联与顺序容器。try_vfind 失败时保持输出不变，调用方必须检查返回值。
+- 解析层复用 XEngine/strategy/CStrategyService.cpp 的 RapidJSON DOM 读取方式，保留布尔、整数、浮点、字符串、数组和对象类型。
+- [RapidJSON](third_party/rapidjson/license.txt) 头文件来自 XEngine/include/release/rapidjson，保留原版权信息，作为解析层的私有依赖。交易、网络、日志和数据库组件均未引入。

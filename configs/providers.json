@@ -1,0 +1,186 @@
+{
+  "schema_version": "1.0",
+  "bodies": {
+    "robot_a": {
+      "revision": "1.0.0",
+      "providers": [
+        {
+          "provider_id": "camera_provider",
+          "type_id": "sim.rgbd",
+          "devices": {
+            "camera": "camera_front"
+          },
+          "exports": [
+            "capture"
+          ]
+        },
+        {
+          "provider_id": "vision_provider",
+          "type_id": "sim.vision",
+          "services": {
+            "vision": "sim_vision"
+          },
+          "exports": [
+            "observe"
+          ]
+        },
+        {
+          "provider_id": "arm_provider",
+          "type_id": "sim.serial_arm",
+          "devices": {
+            "arm": "arm_main"
+          },
+          "exports": [
+            "move",
+            "hold"
+          ]
+        },
+        {
+          "provider_id": "jaw_provider",
+          "type_id": "sim.parallel_jaw",
+          "devices": {
+            "jaw": "gripper_main"
+          },
+          "exports": [
+            "open",
+            "close"
+          ]
+        }
+      ]
+    },
+    "robot_b": {
+      "revision": "1.0.0",
+      "providers": [
+        {
+          "provider_id": "camera_provider",
+          "type_id": "sim.rgbd",
+          "devices": {
+            "camera": "camera_front"
+          },
+          "exports": [
+            "capture"
+          ]
+        },
+        {
+          "provider_id": "vision_provider",
+          "type_id": "sim.vision",
+          "services": {
+            "vision": "sim_vision"
+          },
+          "exports": [
+            "observe"
+          ]
+        },
+        {
+          "provider_id": "arm_provider",
+          "type_id": "sim.serial_arm",
+          "devices": {
+            "arm": "arm_main"
+          },
+          "exports": [
+            "move",
+            "hold"
+          ]
+        },
+        {
+          "provider_id": "cup_provider",
+          "type_id": "sim.vacuum",
+          "devices": {
+            "cup": "vacuum_main"
+          },
+          "exports": [
+            "on",
+            "off"
+          ]
+        }
+      ]
+    },
+    "robot_c": {
+      "revision": "1.0.0",
+      "providers": [
+        {
+          "provider_id": "camera_provider",
+          "type_id": "sim.rgbd",
+          "devices": {
+            "camera": "camera_front"
+          },
+          "exports": [
+            "capture"
+          ]
+        },
+        {
+          "provider_id": "vision_provider",
+          "type_id": "sim.vision",
+          "services": {
+            "vision": "sim_vision"
+          },
+          "exports": [
+            "observe"
+          ]
+        },
+        {
+          "provider_id": "arm_provider",
+          "type_id": "sim.serial_arm",
+          "devices": {
+            "arm": "arm_main"
+          },
+          "exports": [
+            "move",
+            "hold"
+          ]
+        },
+        {
+          "provider_id": "jaw_provider",
+          "type_id": "sim.parallel_jaw",
+          "devices": {
+            "jaw": "gripper_main"
+          },
+          "exports": [
+            "open",
+            "close"
+          ]
+        },
+        {
+          "provider_id": "cup_provider",
+          "type_id": "sim.vacuum",
+          "devices": {
+            "cup": "vacuum_main"
+          },
+          "exports": [
+            "on",
+            "off"
+          ]
+        }
+      ]
+    },
+    "robot_d": {
+      "revision": "1.0.0",
+      "providers": [
+        {
+          "provider_id": "camera_provider",
+          "type_id": "sim.rgbd",
+          "devices": {
+            "camera": "camera_front"
+          },
+          "exports": [
+            "capture"
+          ]
+        },
+        {
+          "provider_id": "vision_provider",
+          "type_id": "sim.vision",
+          "services": {
+            "vision": "sim_vision"
+          },
+          "exports": [
+            "observe"
+          ]
+        }
+      ]
+    },
+    "robot_custom": {
+      "revision": "1.0.0",
+      "providers": []
+    }
+  }
+}

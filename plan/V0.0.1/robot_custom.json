@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "body": {
+    "id": "robot_custom",
+    "name": "自定义传感器平台",
+    "revision": "1.0.0",
+    "root_node": "base_link"
+  },
+  "devices": [
+    {
+      "id": "probe_main",
+      "name": "实验探头",
+      "type": "custom.robotmind.probe",
+      "category": "other",
+      "required": true,
+      "properties": {
+        "channels": 2
+      },
+      "limits": {}
+    }
+  ],
+  "nodes": [
+    {
+      "id": "base_link",
+      "name": "底座",
+      "kind": "structure"
+    },
+    {
+      "id": "probe_node",
+      "name": "实验探头节点",
+      "kind": "device",
+      "device_id": "probe_main"
+    }
+  ],
+  "mounts": [
+    {
+      "parent": "base_link",
+      "child": "probe_node",
+      "motion_type": "fixed",
+      "detachable": true,
+      "transform": {
+        "translation_m": [
+          0,
+          0,
+          0.1
+        ],
+        "rotation_xyzw": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  ]
+}

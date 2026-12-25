@@ -1,0 +1,1034 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RobotMind · 架构与模块设计 V1.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:#203446;font:16px/1.8 "Microsoft YaHei",sans-serif}nav{position:fixed;width:285px;top:0;bottom:0;overflow:auto;background:#102b3f;color:white;padding:28px 18px;font-size:14px}nav b{font: bold 23px Arial;color:#71e2cd}nav a{color:#edfafc}ul{padding-left:21px}nav ul{list-style:none;padding:0}nav li{margin:8px 0}nav li li{margin:2px 0 2px 16px;font-size:13px}nav li li a{color:#b8cfdb}main{margin-left:285px;padding:32px 5vw;max-width:1450px}h1{font-size:30px;line-height:1.45}h2{margin-top:50px;border-top:3px solid #14847d;padding-top:15px;color:#085d5b}h3{margin-top:32px}a{color:#04766f;text-decoration:none}a:hover{text-decoration:underline}table{width:100%;border-collapse:collapse;background:white;font-size:14px}td,th{border:1px solid #d5e1e6;text-align:left;vertical-align:top;padding:9px;overflow-wrap:anywhere}th{background:#163c52;color:white}tr:nth-child(even){background:#ecf3f6}pre{background:#102b3f;color:#e8f9ff;padding:20px;overflow:auto;border-radius:8px;font:14px/1.6 Consolas,monospace}li{margin:.4em 0}h2,h3{scroll-margin-top:15px}
+@media(max-width:950px){nav{position:static;width:100%;max-height:35vh}main{margin:0;padding:16px}table{display:block;overflow:auto}}
+@media print{nav{display:none}main{margin:0;padding:0}body,td,th,pre{color:black;background:white;font-size:10pt}pre{white-space:pre-wrap}tr,pre{break-inside:avoid}h2,h3{break-after:avoid}}
+</style><body><nav><b>RobotMind</b>　V1.0<div class="toc">
+<ul>
+<li><a href="#1-目标与关键决策">1. 目标与关键决策</a></li>
+<li><a href="#2-总体架构与依赖">2. 总体架构与依赖</a></li>
+<li><a href="#3-核心对象与生命周期">3. 核心对象与生命周期</a></li>
+<li><a href="#4-公共数据契约">4. 公共数据契约</a><ul>
+<li><a href="#41-标识单位和版本">4.1 标识、单位和版本</a></li>
+<li><a href="#42-端口约定">4.2 端口约定</a></li>
+<li><a href="#43-命令结果与错误">4.3 命令、结果与错误</a></li>
+</ul>
+</li>
+<li><a href="#5-身体模型与设备管理">5. 身体模型与设备管理</a><ul>
+<li><a href="#51-bodymanager">5.1 BodyManager</a></li>
+<li><a href="#52-devicemanager-与适配器">5.2 DeviceManager 与适配器</a></li>
+<li><a href="#53-能力provider-与注册表">5.3 能力、Provider 与注册表</a></li>
+</ul>
+</li>
+<li><a href="#6-世界模型与条件系统">6. 世界模型与条件系统</a><ul>
+<li><a href="#61-数据与所有权">6.1 数据与所有权</a></li>
+<li><a href="#62-更新预测与验证">6.2 更新、预测与验证</a></li>
+</ul>
+</li>
+<li><a href="#7-技能契约">7. 技能契约</a></li>
+<li><a href="#8-策略解析与资源绑定">8. 策略解析与资源绑定</a><ul>
+<li><a href="#81-策略定义">8.1 策略定义</a></li>
+<li><a href="#82-resolver-算法">8.2 Resolver 算法</a></li>
+<li><a href="#83-跨步骤持物">8.3 跨步骤持物</a></li>
+</ul>
+</li>
+<li><a href="#9-任务管理与规划">9. 任务管理与规划</a><ul>
+<li><a href="#91-任务协议">9.1 任务协议</a></li>
+<li><a href="#92-首期规划算法">9.2 首期规划算法</a></li>
+</ul>
+</li>
+<li><a href="#10-执行安全与恢复">10. 执行、安全与恢复</a><ul>
+<li><a href="#101-每步执行协议">10.1 每步执行协议</a></li>
+<li><a href="#102-resourcemanager">10.2 ResourceManager</a></li>
+<li><a href="#103-safetygate-与-dispatcher">10.3 SafetyGate 与 Dispatcher</a></li>
+<li><a href="#104-故障矩阵">10.4 故障矩阵</a></li>
+</ul>
+</li>
+<li><a href="#11-runtime智能接入与可观测性">11. Runtime、智能接入与可观测性</a><ul>
+<li><a href="#111-装配与运行">11.1 装配与运行</a></li>
+<li><a href="#112-智能接入边界">11.2 智能接入边界</a></li>
+<li><a href="#113-建议代码布局与模块验收">11.3 建议代码布局与模块验收</a></li>
+</ul>
+</li>
+<li><a href="#12-完整场景与验收矩阵">12. 完整场景与验收矩阵</a><ul>
+<li><a href="#121-数据说明">12.1 数据说明</a></li>
+<li><a href="#122-示例跟踪">12.2 示例跟踪</a></li>
+<li><a href="#123-专项测试">12.3 专项测试</a></li>
+</ul>
+</li>
+<li><a href="#13-编码顺序与交付门槛">13. 编码顺序与交付门槛</a></li>
+</ul>
+</div></nav><main><h1 id="robotmind-通用机器人大脑总体架构与模块设计说明书">RobotMind 通用机器人大脑总体架构与模块设计说明书</h1>
+<p><strong>V1.0　｜　架构基线　｜　首期实现目标 V0.1</strong></p>
+<p>适用对象为架构、核心框架、硬件接入、算法与测试开发人员。本文定义模块责任、依赖方向、运行时契约和验收标准。V1.0 是文档版本，V0.1 是待开发的软件版本。所有示例均为设计输入，未进行真机验证。</p>
+
+<h2 id="1-目标与关键决策">1. 目标与关键决策</h2>
+<p>首期用同一份程序、同一组技能和同一个任务，在夹爪、吸盘、双工具和仅有相机的四种虚拟身体上运行。成功时能说明选用了哪种方法、哪套资源、哪条证据。失败时能说明缺少什么、动作是否已发生、能否重试。</p>
+<table>
+<thead>
+<tr>
+<th>决策</th>
+<th>采用的方案</th>
+<th>对开发的约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>跨身体复用</td>
+<td>Skill 定义结果，Strategy 描述方法，Provider 实现操作</td>
+<td>更换同类设备只新增适配和配置。新增抓取方式可以新增策略。只有任务语义变化才修改技能</td>
+</tr>
+<tr>
+<td>身体差异</td>
+<td>显式建模工具、安装关系、坐标系、资源和联合限制</td>
+<td>禁止依据机器人型号在核心里分支。拥有某个设备不足以证明能执行某项任务</td>
+</tr>
+<tr>
+<td>规划</td>
+<td>由目标向前置条件回溯，执行前只绑定当前步骤</td>
+<td>允许未来步骤依赖尚未取得的观测，未知条件不得直接放行动作</td>
+</tr>
+<tr>
+<td>事实来源</td>
+<td>预测状态、观测事实、仿真真值分离</td>
+<td>技能和规划器无事实写权限。动作返回成功仍需验证</td>
+</tr>
+<tr>
+<td>运行方式</td>
+<td>C++20、单进程、确定性事件循环、虚拟时钟、JSON 配置</td>
+<td>核心不依赖 ROS、硬件 SDK、云服务、大模型或数据库。扩展通过端口接入</td>
+</tr>
+<tr>
+<td>控制边界</td>
+<td>大脑负责离散任务编排，底层负责设备闭环</td>
+<td>V0.1 仅运行仿真。电机驱动、控制板、固件、AI 模型可沿接口独立研发</td>
+</tr>
+<tr>
+<td>换身体</td>
+<td>首期只允许静止、空闲、无持物的受控切换</td>
+<td>禁止在动作进行中替换执行对象。所有旧绑定随代次失效</td>
+</tr>
+</tbody>
+</table>
+<p><strong>首期边界</strong>　固定工作台、一个活动身体、一个执行任务、单个物体、已知目标区域、顺序执行。任务“取一瓶水”在首期具体化为“把指定水瓶从工作台搬到交付区”。不含寻找任意品牌、移动底盘、递给人、在线学习、多机协同或带电热插拔。5 万至 10 万元的创业预算下，首个决策点是验证跨身体复用，再决定购买哪套硬件。</p>
+<p>本文中“必须、禁止”是验收项，“建议”允许等价实现，“后续”不计入首期交付。数值上限均为仿真测试参数。</p>
+<h2 id="2-总体架构与依赖">2. 总体架构与依赖</h2>
+<pre><code class="language-text">用户 / API ────────────┐
+自然语言 → 意图候选 ───┴→ Task → Goal
+                              ↓
+                 Planner ← SkillCatalog
+                     ↓        语义条件与预期效果
+                 SkillStep → StrategyResolver ← StrategyCatalog
+                              ↓                 方法与资源角色
+                           BoundStep ← CapabilityRegistry ← BodySnapshot
+                              ↓
+                 Executor → SafetyGate → Dispatcher → Provider
+                              ↑              ↑           ↓
+                        WorldModel       ResourceManager  Device / 算法
+                              ↑                          ↓
+                              └── 归一化观测 ← ObservationPort
+</code></pre>
+<p>图中箭头表示信息流或调用。编译依赖统一朝向领域类型和抽象端口。装配入口负责创建对象并注入依赖。WorldModel、Safety、Runtime 是跨层服务。</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>模块</th>
+<th>对外产物</th>
+<th>禁止事项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>应用</td>
+<td>API、任务查询、事件订阅</td>
+<td>TaskRequest、TaskView</td>
+<td>构造设备命令</td>
+</tr>
+<tr>
+<td>智能</td>
+<td>IntentAdapter、可选模型</td>
+<td>GoalCandidate、ObservationCandidate</td>
+<td>绕过校验、授权或执行门</td>
+</tr>
+<tr>
+<td>任务与规划</td>
+<td>TaskManager、Planner</td>
+<td>Task、Plan、失败解释</td>
+<td>直接访问设备或把预测写入真实状态</td>
+</tr>
+<tr>
+<td>技能</td>
+<td>SkillCatalog、条件求值</td>
+<td>SkillSpec、SkillStep</td>
+<td>引用设备 ID、驱动、厂商和具体工具</td>
+</tr>
+<tr>
+<td>策略</td>
+<td>StrategyCatalog、Resolver</td>
+<td>候选方案、BoundStep</td>
+<td>直接发命令、偷偷更换资源</td>
+</tr>
+<tr>
+<td>能力</td>
+<td>CapabilityRegistry、Dispatcher、Provider 接口</td>
+<td>可用操作与异步调用</td>
+<td>用字符串匹配代替参数、范围及资源校验</td>
+</tr>
+<tr>
+<td>身体与硬件</td>
+<td>BodyManager、Device、适配器、SimWorld</td>
+<td>身体快照、遥测、执行结果</td>
+<td>直接判定业务任务成功</td>
+</tr>
+</tbody>
+</table>
+<p><strong>实现依赖规则</strong>　domain 只包含值类型和条件表达式。planning、resolution、execution 只依赖 domain 与 ports。adapters 实现 ports。app 负责装配。禁止在 domain 中引入具体 Provider 头文件。单元测试通过替身端口验证各模块。CI 应检查 include 依赖方向和核心目录中的型号常量。</p>
+<h2 id="3-核心对象与生命周期">3. 核心对象与生命周期</h2>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>定义与标识</th>
+<th>所有者和有效期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BodySpec</td>
+<td>装配清单、拓扑、标定版本、资源、限制、Provider 配置</td>
+<td>配置仓库，按 body_id 与 revision 不可变存档</td>
+</tr>
+<tr>
+<td>BodySnapshot</td>
+<td>激活后的拓扑、设备状态和当前代次 epoch</td>
+<td>BodyManager 发布只读快照，切换或重新装配递增 epoch</td>
+</tr>
+<tr>
+<td>Device</td>
+<td>带 device_id 的硬件或虚拟设备端点</td>
+<td>DeviceManager 持有，随身体启停</td>
+</tr>
+<tr>
+<td>CapabilitySpec</td>
+<td>操作名称、主版本、参数、结果、单位和副作用</td>
+<td>全局契约库，跨身体共享</td>
+</tr>
+<tr>
+<td>Provider</td>
+<td>实现一种或多种能力的软件，依赖零到多个设备或算法</td>
+<td>装配入口管理，按配置启动和停用</td>
+</tr>
+<tr>
+<td>CapabilityInstance</td>
+<td>某实现对当前身体暴露的具体操作，含资源、范围、健康度</td>
+<td>Registry 管理，绑定 epoch 和 provider_id</td>
+</tr>
+<tr>
+<td>SkillSpec</td>
+<td>参数、开始条件、维持条件、预期效果、验收条件</td>
+<td>版本化技能目录，跨身体共享</td>
+</tr>
+<tr>
+<td>StrategySpec</td>
+<td>实现某技能的一种方法，含适用条件、资源角色和步骤</td>
+<td>策略目录，多种方法可实现同一技能</td>
+</tr>
+<tr>
+<td>Task / Goal</td>
+<td>一次请求及其期望成立的世界条件</td>
+<td>TaskManager 管理，终态不可更改</td>
+</tr>
+<tr>
+<td>Plan / BoundStep</td>
+<td>技能序列 / 当前步骤的实例绑定、资源集合及依赖版本</td>
+<td>Planner / Resolver 生成，状态变化时重新校验</td>
+</tr>
+<tr>
+<td>Observation / Fact</td>
+<td>带来源的证据 / 按规则计算的当前事实</td>
+<td>WorldModel 独占写入，按时间与版本读取</td>
+</tr>
+</tbody>
+</table>
+<p>一个 Body 可挂载多个 Device。一个 Device 可被多个 Provider 依赖。一个 Provider 可发布多个 CapabilityInstance，同一种能力也可以有多个实例。一个 Strategy 可要求多个能力角色。<strong>Skill 与 Capability 的耦合放在 Strategy 中显式表达</strong>。例如 PickUp 只承诺持有目标，平行夹爪策略需要闭合操作，真空策略需要吸附操作。若某种身体只能推物体，就应设计达到“物体位于目标区”的推送技能，不能将推送声明为持有。</p>
+<p>同一个词可以处于不同抽象层。举例来说，NavigateTo 技能可以由外部导航栈提供的 nav.goto 操作完成，也可由另一套策略分步完成。首期禁止将技能反向注册为能力，禁止策略递归调用自身。组合任务经 Planner 展开为技能序列。</p>
+<h2 id="4-公共数据契约">4. 公共数据契约</h2>
+<h3 id="41-标识单位和版本">4.1 标识、单位和版本</h3>
+<ul>
+<li>配置 ID 在各自命名空间唯一，区分大小写。运行期生成 task_id、plan_id、step_id、attempt_id、command_id、event_id。每次物理尝试使用新 command_id，网络重发沿用原 ID。</li>
+<li>距离 m、质量 kg、时间间隔 ms、角度 rad、力 N。Pose 包含 frame_id、位置 xyz、四元数 xyzw、采样时间和标定版本。拒绝非有限数、无效四元数、越界参数、未知单位及缺失的坐标变换。</li>
+<li>时间比较使用同一单调时钟。外部时间必须归一化，无法对齐的观测标记不可用于动作。日志可附 UTC。程序重启开启新 session_id，禁止跨会话比较单调时间。</li>
+<li>能力按 name 与 major 匹配，minor 必须达到策略要求且兼容。破坏参数语义、单位、错误含义或副作用的更改必须升主版本。配置含 schema_version，未知主版本或未知控制字段在加载期拒绝。</li>
+<li>配置先解析，再校验引用与拓扑，最后一次性发布。失败返回文件、字段路径和原因，保留已激活的有效快照。禁止半加载。</li>
+</ul>
+<h3 id="42-端口约定">4.2 端口约定</h3>
+<p>以下为语言无关签名。Result 携带值或结构化错误，异步端口返回句柄，完成事件由 Runtime 投递。禁止在主循环阻塞等待设备。</p>
+<pre><code class="language-text">TaskPort.submit(request, idempotency_key)      -&gt; Result&lt;TaskId&gt;
+TaskPort.cancel(task_id)                      -&gt; Result&lt;CancelReceipt&gt;
+TaskPort.get(task_id)                         -&gt; Result&lt;TaskView&gt;
+BodyPort.activate(spec, expected_epoch)       -&gt; Result&lt;BodySnapshot&gt;
+BodyPort.snapshot()                           -&gt; BodySnapshot
+WorldPort.snapshot(now)                       -&gt; WorldSnapshot
+ObservationPort.ingest(observation)           -&gt; Result&lt;WorldRevision&gt;
+SkillPort.by_effect(predicate)                -&gt; List&lt;SkillSpec&gt;
+Planner.plan(goal, world, body, budget)       -&gt; Result&lt;Plan&gt;
+Resolver.probe(step, context)                 -&gt; List&lt;CandidateReport&gt;
+Resolver.bind(step, context)                  -&gt; Result&lt;BoundStep&gt;
+CapabilityPort.find(requirement, epoch)       -&gt; List&lt;CapabilityInstance&gt;
+ResourcePort.acquire_all(owner, claims, ttl)  -&gt; Result&lt;Lease&gt;
+ResourcePort.renew(lease)                     -&gt; Result&lt;Lease&gt;
+ResourcePort.release(lease)                   -&gt; Result&lt;Unit&gt;
+SafetyPort.evaluate(command, context, lease)  -&gt; Decision
+Dispatcher.start(command, lease)              -&gt; Result&lt;CommandHandle&gt;
+Dispatcher.cancel(command_id)                 -&gt; Result&lt;CancelReceipt&gt;
+Provider.start(validated_command, sink)       -&gt; Result&lt;CommandHandle&gt;
+Provider.cancel(command_id)                   -&gt; Result&lt;CancelReceipt&gt;
+DevicePort.read_state(device_id)              -&gt; Result&lt;DeviceState&gt;
+EventPort.publish(event)                      -&gt; Result&lt;Unit&gt;
+</code></pre>
+<p>外部仅开放 TaskPort 和经授权的只读查询。BodyPort.activate 属管理操作。Dispatcher 对调用者隐藏 Provider。通过进程内权限边界限制命令入口，Provider 只持有获准的设备句柄。</p>
+<h3 id="43-命令结果与错误">4.3 命令、结果与错误</h3>
+<table>
+<thead>
+<tr>
+<th>消息</th>
+<th>必填内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TaskRequest</td>
+<td>请求来源、goal、参数、截止时间、幂等键、允许范围</td>
+</tr>
+<tr>
+<td>BoundStep</td>
+<td>skill 与 strategy 版本、参数、角色到实例映射、资源声明、epoch、依赖事实版本、有效期</td>
+</tr>
+<tr>
+<td>Command</td>
+<td>session、task、step、attempt、command、epoch、instance、操作版本、参数、deadline、lease_id</td>
+</tr>
+<tr>
+<td>CommandEvent</td>
+<td>command_id、epoch、序号、状态、时间、输出或错误、物理影响状态</td>
+</tr>
+<tr>
+<td>Error</td>
+<td>code、module、reason、关联 ID、details、impact、recovery_hint</td>
+</tr>
+<tr>
+<td>Observation</td>
+<td>subject、predicate、value、source、sample_time、ttl、epoch、序号、可选置信度与 frame_id</td>
+</tr>
+</tbody>
+</table>
+<p>物理影响取 NONE、APPLIED、PARTIAL、UNKNOWN。超时不能自动归类为 NONE。相同幂等键和相同规范化请求返回原任务，相同键不同内容返回 IDEMPOTENCY_CONFLICT。首期去重范围为同一进程会话。重复命令不得触发二次动作，已完成命令返回缓存状态。迟到结果只记审计事件。</p>
+<h2 id="5-身体模型与设备管理">5. 身体模型与设备管理</h2>
+<h3 id="51-bodymanager">5.1 BodyManager</h3>
+<p>BodySpec 必须描述根坐标系、设备列表、父子安装关系、工具与机械臂的归属、标定版本、资源冲突组、联合限制和 Provider 引用。设备树必须单根、无环、父节点存在。算法依赖单列，禁止把软件算法伪装成物理设备。共享总线、公共工作空间等跨树冲突用资源组表达。</p>
+<pre><code class="language-text">body.C / base
+├── camera                  → camera.capture、scene.observe
+└── arm                     → arm.move、arm.hold
+    └── fixed_dual_tool     → 同一时刻仅允许一个工具接触目标
+        ├── jaw             → jaw.close、jaw.open
+        └── cup             → vacuum.on、vacuum.off
+</code></pre>
+<p>C 是固定双工具仿真体，各工具有独立 TCP（工具中心点）和标定。选择策略时同时绑定机械臂、工具、TCP 与观测来源。两件工具争用同一机械臂及工作空间，不能并发。首期不模拟换刀动作。</p>
+<p><strong>激活流程</strong>　校验静态配置 → 确认空闲、无持物、已停止 → 构建候选设备与 Provider → 自检和能力登记 → 原子发布新身体与能力快照 → 旧绑定作废 → 清除旧身体相关事实 → 重新观测。构建失败时隔离候选实例。若旧身体已断开，进入 INACTIVE，禁止沿用旧快照发令。跨身体保留对象身份和静态区域定义，动态位置、持有关系、可达性必须重新确认。</p>
+<h3 id="52-devicemanager-与适配器">5.2 DeviceManager 与适配器</h3>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>进入条件</th>
+<th>允许操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OFFLINE</td>
+<td>未连接或心跳丢失</td>
+<td>连接、诊断</td>
+</tr>
+<tr>
+<td>INITIALIZING</td>
+<td>已连接，参数或标定未确认</td>
+<td>自检、读取状态</td>
+</tr>
+<tr>
+<td>READY</td>
+<td>校验、自检、状态有效</td>
+<td>接受绑定到本设备的命令</td>
+</tr>
+<tr>
+<td>BUSY</td>
+<td>已接受动作</td>
+<td>查询、取消、停止及所属动作的内部操作</td>
+</tr>
+<tr>
+<td>FAULT</td>
+<td>故障或结果无法确认</td>
+<td>诊断、受控停止、受控复位</td>
+</tr>
+<tr>
+<td>DISABLED</td>
+<td>管理停用</td>
+<td>管理启用</td>
+</tr>
+</tbody>
+</table>
+<p>驱动负责协议、设备单位转换、时间戳、状态回读、故障码映射和停止反馈。掉线时必须撤销依赖它的可用能力，通知执行器并保留受影响资源的隔离状态。恢复后须重新自检和登记。禁止简单把心跳恢复当成动作完成。</p>
+<h3 id="53-能力provider-与注册表">5.3 能力、Provider 与注册表</h3>
+<p>能力定义包含操作语义、输入输出类型、版本、前置限制、完成含义、错误集合、副作用、取消方式和幂等性。实例另含 provider_id、device_refs、资源声明、支持范围、健康状态和 epoch。Provider 必须声明需要的设备与服务，启动时检查全部依赖。实例能力不得超过配置与设备限制的交集。</p>
+<table>
+<thead>
+<tr>
+<th>首期操作</th>
+<th>输入</th>
+<th>成功返回的含义</th>
+<th>资源与限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>camera.capture</td>
+<td>相机角色、采样期限</td>
+<td>带时标和内参版本的帧句柄</td>
+<td>相机读资源</td>
+</tr>
+<tr>
+<td>scene.observe</td>
+<td>帧、对象、请求的谓词</td>
+<td>观测候选或无法判定的原因</td>
+<td>算法实例，不能直接写事实</td>
+</tr>
+<tr>
+<td>arm.move</td>
+<td>目标 TCP 位姿、运动限制</td>
+<td>控制器报告到位及实际位姿</td>
+<td>机械臂与工作空间独占，校验可达与载荷</td>
+</tr>
+<tr>
+<td>arm.hold</td>
+<td>当前控制上下文</td>
+<td>控制器确认保持状态</td>
+<td>仅适用于支持保持的实例</td>
+</tr>
+<tr>
+<td>jaw.close / jaw.open</td>
+<td>开度、闭合限制或释放目标</td>
+<td>工具回读、接触信息</td>
+<td>夹爪独占，校验尺寸与操作范围</td>
+</tr>
+<tr>
+<td>vacuum.on / vacuum.off</td>
+<td>工具、吸附或释放配置</td>
+<td>压力状态与反馈</td>
+<td>吸盘独占，校验表面与载荷</td>
+</tr>
+</tbody>
+</table>
+<p>Provider 可以组合设备和算法。例中 scene.observe 使用帧句柄，不直接访问相机。能力完成仅代表相应操作满足自身契约。夹爪到达闭合位置可能是空抓。若设备只能确认命令接收，应报告 ACCEPTED，不能报告 SUCCEEDED。</p>
+<p>注册表按能力名、主版本和 epoch 索引。设备状态变化更新受影响实例并递增 registry_revision。查询无副作用。返回的实例列表需稳定排序。已绑定实例失效时执行器必须中止该绑定，禁止注册表自动转发给另一实例。</p>
+<h2 id="6-世界模型与条件系统">6. 世界模型与条件系统</h2>
+<h3 id="61-数据与所有权">6.1 数据与所有权</h3>
+<p>WorldModel 存储实体、属性和关系。SimWorld 单独维护仿真真值，只有模拟设备可读写。仿真动作改变真值，模拟传感器产生证据，WorldModel 经校验后接收。测试可单独读取真值作断言，业务模块不得读取。</p>
+<table>
+<thead>
+<tr>
+<th>谓词</th>
+<th>语义</th>
+<th>合法证据示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Located(o)</td>
+<td>目标身份明确且位姿有效</td>
+<td>最近一次有效定位</td>
+</tr>
+<tr>
+<td>SupportedBy(o,s)</td>
+<td>物体受指定表面支撑</td>
+<td>表面关系观测</td>
+</tr>
+<tr>
+<td>Holding(r,o)</td>
+<td>当前身体稳定持有目标</td>
+<td>工具接触与目标随动的联合观测</td>
+</tr>
+<tr>
+<td>CarryFree(r)</td>
+<td>首期单一搬运位置可用</td>
+<td>工具与占用观测</td>
+</tr>
+<tr>
+<td>At(o,z)</td>
+<td>物体在指定区域内</td>
+<td>位姿和区域几何关系</td>
+</tr>
+<tr>
+<td>Stable(o,z)</td>
+<td>物体在目标区域内保持稳定</td>
+<td>连续观测满足稳定时间</td>
+</tr>
+<tr>
+<td>Ready(r)</td>
+<td>身体具备运行条件</td>
+<td>BodyManager 与设备健康事件</td>
+</tr>
+</tbody>
+</table>
+<p>条件表达式支持有类型的变量、谓词、比较、all、any、not。禁止执行配置内任意脚本。对象绑定必须明确，多个匹配对象且目标未给选择规则时返回 AMBIGUOUS_TARGET。动态谓词采用 TRUE、FALSE、UNKNOWN。缺失、过期、冲突或无法对齐均为 UNKNOWN。not(UNKNOWN) 仍为 UNKNOWN。all 中任一假则假，全部真才真，其余未知。any 中任一真则真，全部假才假，其余未知。</p>
+<h3 id="62-更新预测与验证">6.2 更新、预测与验证</h3>
+<ol>
+<li>入口校验来源、会话、epoch、时间、类型、坐标系及序号。相同来源乱序样本不回滚事实。过期条件为 now ≥ sample_time + ttl。静态配置事实按配置版本失效。</li>
+<li>同一谓词的权威来源在配置中声明。有效证据相互矛盾时标记 UNKNOWN 并触发复核。禁止由缺乏 Holding 的记录推断 CarryFree。一次关联更新必须原子提交。</li>
+<li>发布递增 world_revision 及变更键。绑定仅跟踪依赖的事实版本。无关事件无需重规划。执行前重新检查时效，即使版本未改变。</li>
+<li>Planner 在私有副本应用 expected_effects。动作一旦可能改变物体状态，相关旧事实失效或进入待验证状态。执行器须用动作生效后采集的新证据验证结果。</li>
+<li>post 为 TRUE 才成功。FALSE 进入失败诊断，UNKNOWN 在验证时限内补观测，超时进入结果不确定流程。动作返回错误但目标已达成时，仍需确认控制器已停止且没有未处理风险，再依据完整目标结案。</li>
+</ol>
+<p><strong>仿真假设</strong>　夹爪接触或吸盘压力有效，且目标相对工具位姿在抬升后连续两帧稳定，才确认 Holding。放置后连续两帧间隔至少 200 ms，物体仍在目标区、受目标面支撑、位移不超过 0.005 m 且工具已脱离，才确认 Stable。观测缺失应返回 UNKNOWN。以上只定义仿真验收规则。</p>
+<h2 id="7-技能契约">7. 技能契约</h2>
+<p>SkillSpec 必须声明 id、version、类型参数、pre、hold、expected_effects、post、可验证证据需求和超时。pre 在进入时成立，hold 在执行期间持续检查，post 在退出时检验。pre 可被动作本身改变，不应一律放进 hold。效果必须能由 post 或其已声明的推导规则证明。条件引用未声明变量、矛盾效果或缺少验证来源的技能拒绝加载或标为不可执行。</p>
+<table>
+<thead>
+<tr>
+<th>技能</th>
+<th>pre</th>
+<th>hold</th>
+<th>expected_effects 与 post</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LocateObject(o)</td>
+<td>目标身份可解析</td>
+<td>Ready(r)</td>
+<td>Located(o)，返回带时间的位姿</td>
+</tr>
+<tr>
+<td>PickUp(r,o,s)</td>
+<td>Located(o)、SupportedBy(o,s)、CarryFree(r)</td>
+<td>Ready(r)、目标身份不变</td>
+<td>Holding(r,o)、非 SupportedBy(o,s)、非 CarryFree(r)</td>
+</tr>
+<tr>
+<td>PlaceObject(r,o,z)</td>
+<td>Holding(r,o)、目标区允许放置</td>
+<td>Ready(r)、目标区域仍有效</td>
+<td>At(o,z)、SupportedBy(o,z)、Stable(o,z)、非 Holding(r,o)、CarryFree(r)</td>
+</tr>
+</tbody>
+</table>
+<p>表内每项效果都必须验证。PickUp 成功时原位置和稳定关系失效，PlaceObject 成功时更新实际位姿。策略的阶段条件另行约束，例如 PlaceObject 在释放前持续要求 Holding，释放后转为验证脱离。若把 Holding 作为全程 hold，正常释放会被误报为故障。</p>
+<pre><code class="language-yaml">id: PickUp
+version: 1
+params: {r: Body, o: Object, s: Surface}
+pre: [Located(o), &quot;SupportedBy(o,s)&quot;, CarryFree(r)]
+hold: [Ready(r), IdentityConsistent(o)]
+expected_effects: [&quot;Holding(r,o)&quot;, &quot;not SupportedBy(o,s)&quot;, &quot;not CarryFree(r)&quot;]
+post: [&quot;Holding(r,o)&quot;, &quot;not SupportedBy(o,s)&quot;, &quot;not CarryFree(r)&quot;]
+evidence: [tool_feedback, object_tracking, support_observation]
+timeout_ms: 8000
+</code></pre>
+<p>此处 YAML 仅展示语义，正式配置采用类型化 JSON 表达式。IdentityConsistent 由目标跟踪器判定。证据按语义角色声明，实现可以不同。禁止在技能中出现 jaw、vacuum、相机型号、设备序列号或直接调用具体控制接口。</p>
+<h2 id="8-策略解析与资源绑定">8. 策略解析与资源绑定</h2>
+<h3 id="81-策略定义">8.1 策略定义</h3>
+<p>StrategySpec 声明实现的 skill_id 与版本、能力角色、角色间约束、适用条件、阶段序列、阶段超时、失败分支、验证方式、资源保留及成本。Strategy 只引用能力契约与角色。具体实例 ID 只出现在运行期 BoundStep。</p>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th>角色与适用条件</th>
+<th>正常阶段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VisualLocate</td>
+<td>相机、识别算法，帧与标定兼容</td>
+<td>采集 → 识别 → 坐标转换 → 提交观测</td>
+</tr>
+<tr>
+<td>JawPick</td>
+<td>运动、夹持、观测，目标允许夹持且宽度在范围内</td>
+<td>预抓取 → 张开 → 接近 → 闭合 → 检查接触 → 抬升 → 验证</td>
+</tr>
+<tr>
+<td>VacuumPick</td>
+<td>运动、吸附、观测，吸附面适用</td>
+<td>预抓取 → 接近 → 启动吸附 → 检查压力 → 抬升 → 验证</td>
+</tr>
+<tr>
+<td>JawPlace</td>
+<td>原持物机械臂与夹爪，目标可达</td>
+<td>移至目标 → 降至支撑面 → 张开 → 撤离 → 验证</td>
+</tr>
+<tr>
+<td>VacuumPlace</td>
+<td>原持物机械臂与吸盘，目标可达</td>
+<td>移至目标 → 降至支撑面 → 解除吸附 → 撤离 → 验证</td>
+</tr>
+</tbody>
+</table>
+<p>尝试抓取前必须证明存在对应的释放策略且目的地可达。验证阶段调用观测能力，不允许用写入成功事实的方式实现。动作过程中每个阶段都具有进入条件、完成事件和超时处理。禁止无上限重试。</p>
+<h3 id="82-resolver-算法">8.2 Resolver 算法</h3>
+<ol>
+<li>按技能版本查策略，按能力角色枚举候选实例。先检查是否具备所需操作及兼容版本，再检查健康度、约束与资源。输出逐候选拒绝原因。</li>
+<li>建立联合绑定。运动与工具必须同属可用运动链，开闭或吸放必须来自同一工具，TCP 与标定匹配。检查源位姿、目标位姿、联合载荷、观测覆盖和释放路径。逐项存在不等于组合成立。</li>
+<li>任一硬约束为假则淘汰。未知则列为 NEED_OBSERVATION，附待补事实。资源暂时被占用返回 WAIT_RESOURCE。仅满足全部硬约束的候选可参与执行排序。</li>
+<li>首期按配置的 cost 升序，再按 strategy_id 和实例 ID 字典序稳定排序。成本仅比较合格方案，不能抵消安全或物理限制。记录候选成本与淘汰依据。</li>
+<li>probe 只读且不抢占。bind 生成当前步骤的不可变提案。Executor 原子申请资源后复查 epoch、实例、依赖事实、权限及截止时间。条件变化则释放未使用资源并重新解析。</li>
+</ol>
+<p>仿真中 arm_net_kg 表示扣除安装工具后的净载荷。允许物体质量上限取机械臂净载荷、工具额定载荷、组合标定上限三者最小值。缺任一值不得放行。真实硬件接入需另建随姿态、速度和工具变化的限制模型。</p>
+<h3 id="83-跨步骤持物">8.3 跨步骤持物</h3>
+<p>抓取接触前创建 CarryContext，记录任务、对象、epoch、机械臂、工具、TCP、资源租约和状态。状态从 PENDING 到 HELD，再到 RELEASING、CLEARED。接触后结果不明时进入 UNCERTAIN，禁止释放相关资源或派发新抓取。状态独立于单个步骤的生命周期。</p>
+<p>PickUp → PlaceObject 之间保留机械臂与工具的独占权，放置必须复用同一绑定。释放确认且资源处于可用状态后结束持有。任务被取消不等于物体已释放。取消时若已持有，进入受控处置，禁止默认张开夹爪或关闭吸附。首期无自动安全放置策略时进入 BLOCKED 并保留隔离，等待仿真复核或人工接管。</p>
+<h2 id="9-任务管理与规划">9. 任务管理与规划</h2>
+<h3 id="91-任务协议">9.1 任务协议</h3>
+<p>Goal 使用可判定条件表达式。示例任务的目标是 At(bottle,delivery)、SupportedBy(bottle,delivery)、Stable(bottle,delivery)、非 Holding(robot,bottle) 及 CarryFree(robot) 同时成立。若仅指定 At，规划器可能在机械臂把瓶子悬停到区域上方时误判成功。</p>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>触发与转移</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RECEIVED</td>
+<td>校验通过进入 PLANNING，参数错误进入 REJECTED</td>
+</tr>
+<tr>
+<td>PLANNING</td>
+<td>已满足目标且无遗留动作则 SUCCEEDED。有方案进入 RUNNING。确定无解则 FAILED</td>
+</tr>
+<tr>
+<td>RUNNING</td>
+<td>步骤验证通过继续下一步。需补观测或等待资源进入 WAITING。计划失效进入 REPLANNING</td>
+</tr>
+<tr>
+<td>WAITING</td>
+<td>条件恢复后重新校验。等待超时按物理影响进入 FAILED 或 BLOCKED</td>
+</tr>
+<tr>
+<td>REPLANNING</td>
+<td>保留已验证事实和持续资源，按剩余目标重算。预算耗尽后停止尝试</td>
+</tr>
+<tr>
+<td>CANCELING</td>
+<td>发送取消并等待停止确认。无未决影响则 CANCELED，否则 BLOCKED</td>
+</tr>
+<tr>
+<td>BLOCKED</td>
+<td>可能仍在运动、持物或状态未知。只允许处置与复核，禁止自动恢复普通任务</td>
+</tr>
+<tr>
+<td>SUCCEEDED、FAILED、CANCELED、REJECTED</td>
+<td>终态，禁止再次派发。保留结果、证据和错误链</td>
+</tr>
+</tbody>
+</table>
+<p>取消接口只确认收到请求。BLOCKED 经授权复核、确认停止、解除持物或完成接管后，按原原因进入 CANCELED 或 FAILED。任务截止时间限制正常动作，禁止以超时为由跳过停止和处置流程。首期有未结束任务时拒绝另一执行任务并返回 TASK_BUSY。</p>
+<h3 id="92-首期规划算法">9.2 首期规划算法</h3>
+<p>采用有限目标回溯。技能目录提供效果反向索引。输入为目标、当前事实、活动身体、技能策略目录和搜索预算。输出为有序 SkillStep 列表、变量绑定、待验证假设及候选解释。</p>
+<ol>
+<li>校验目标，读取同一会话下的一致快照。目标全部已满足则直接返回空计划。未知目标先尝试补观测，避免重复搬运。</li>
+<li>对未满足条件按效果索引匹配技能并统一变量。例如 Stable(o,z) 匹配 PlaceObject，其 Holding(r,o) 前提匹配 PickUp，再由 Located(o) 引出 LocateObject。</li>
+<li>查询 Resolver.probe。确定缺失能力的分支剪枝。未知物体信息可插入观测步骤。观测只能承诺补充信息，不能预设结果一定符合抓取条件。</li>
+<li>递归满足前置条件，按技能声明应用正负效果与失效规则。对完整目标再求值，避免后续动作破坏先前结果。对同一子目标、变量和预测状态去重，阻断循环。</li>
+<li>按总成本和稳定 ID 选计划。执行时每一步重新绑定。观测与假设不一致时丢弃未执行部分，从最新事实重算。没有可获取证据的途径时返回 MISSING_EVIDENCE。</li>
+<li>首期默认深度 8、最多扩展 128 个节点、每任务最多重规划 2 次。达到预算返回 SEARCH_LIMIT，禁止把搜索截断报告成物理不可行。</li>
+</ol>
+<p><strong>边界约束</strong>　首期仅支持已登记实体、有限参数域和顺序计划。可用内置策略表实现，暂不引入通用求解器。任务层不硬编码“先定位再抓取再放置”。测试应证明已定位时可跳过定位、已经持有时可从放置开始，后者必须具备有效 CarryContext。</p>
+<h2 id="10-执行安全与恢复">10. 执行、安全与恢复</h2>
+<h3 id="101-每步执行协议">10.1 每步执行协议</h3>
+<pre><code class="language-text">读取快照 → 校验 pre → 解析角色 → 原子申请资源 → 复核绑定
+  → 每个阶段检查 hold 与阶段条件 → Dispatcher 内部做最终安全检查
+  → Provider 接受 → 进度与观测 → 状态回读 → 验证 post
+  → 保留持物资源或释放已安全结束的资源 → 检查完整目标
+</code></pre>
+<p>Runtime 通过单写事件循环推进。Provider 异步回调只入队，禁止直接修改任务。每次 tick 先处理停止、故障与取消，再更新观测和租约，再推进阶段。相同时刻用事件序号打破平局。动作等待期间持续检查 hold、实例存活、租约及超时。关键条件 UNKNOWN 时禁止继续动作，按当前风险触发停止或保持并复核。</p>
+<h3 id="102-resourcemanager">10.2 ResourceManager</h3>
+<p>资源标识包含身体代次和资源路径。声明共享读、独占写或冲突组。一次排序并原子申请全部资源，失败不留部分锁。租约绑定 owner 和递增 token，过期 token 不得再下发。持物资源由任务持有，临时观测资源由步骤持有。续租失败立即禁止新命令，并启动受控处置。<strong>租约过期不能证明设备已停止</strong>，未确认停止前将资源隔离，不能分给其他任务。</p>
+<h3 id="103-safetygate-与-dispatcher">10.3 SafetyGate 与 Dispatcher</h3>
+<ul>
+<li>每条普通命令都要检查会话及 epoch、能力版本、权限、设备状态、参数范围、资源 token、动作区域、有效观测、截止时间及停止锁存状态。任一检查失败默认拒绝并记录原因。</li>
+<li>决策仅为 ALLOW、DENY、STOP。最终检查与派发在同一串行控制路径内执行。最后一刻状态变化由 Provider 再校验本地状态。禁止绕开 Dispatcher 直调驱动。</li>
+<li>受控停止使用独立高优先级入口，不依赖普通任务租约。停止请求、停止确认和复位是三个独立事件。复位需显式授权和状态复核，禁止自动续跑旧命令。</li>
+<li>V0.1 只模拟上述语义。应用层检查不提供真机安全保证。接入真机前需要独立完成风险评估、底层保护、失联行为、停止路径、持物处置及测试评审。本文不提供真机控制参数。</li>
+</ul>
+<h3 id="104-故障矩阵">10.4 故障矩阵</h3>
+<table>
+<thead>
+<tr>
+<th>错误</th>
+<th>判定</th>
+<th>处理与可重试条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NO_CAPABILITY / NO_COMPATIBLE_BINDING</td>
+<td>缺契约或无法联合绑定</td>
+<td>返回缺失角色或冲突资源，无普通动作</td>
+</tr>
+<tr>
+<td>OUT_OF_RANGE / UNREACHABLE</td>
+<td>载荷、尺寸或位置不满足</td>
+<td>淘汰候选，全部失败则说明限制值</td>
+</tr>
+<tr>
+<td>STALE_FACT / MISSING_EVIDENCE</td>
+<td>证据过期或不可得</td>
+<td>先补观测，仍未知则停止推进</td>
+</tr>
+<tr>
+<td>RESOURCE_BUSY</td>
+<td>租约冲突</td>
+<td>限时等待，重新绑定，禁止占着部分资源等待</td>
+</tr>
+<tr>
+<td>STALE_BINDING</td>
+<td>代次或实例已变化</td>
+<td>拒绝旧命令，核对已发动作后再规划</td>
+</tr>
+<tr>
+<td>SAFETY_DENIED / HOLD_LOST</td>
+<td>禁止执行或维持条件失效</td>
+<td>未发则拒绝，已发则停止或保持并复核</td>
+</tr>
+<tr>
+<td>COMMAND_TIMEOUT / DEVICE_LOST</td>
+<td>执行结果可能未知</td>
+<td>查询、停止、观测。未确认不得重发</td>
+</tr>
+<tr>
+<td>POST_FAILED</td>
+<td>证据明确不满足效果</td>
+<td>确认设备已停、无持物且状态可恢复后才尝试另一方案</td>
+</tr>
+<tr>
+<td>OUTCOME_UNKNOWN</td>
+<td>可能已持物或仍在运动</td>
+<td>BLOCKED，隔离资源并请求复核</td>
+</tr>
+<tr>
+<td>CANCEL_REQUESTED</td>
+<td>用户取消</td>
+<td>停止派发，等待确认，完成处置后再进入终态</td>
+</tr>
+</tbody>
+</table>
+<p>仿真默认观测有效期 1000 ms、补观测最多 2 次、资源等待 2000 ms、动作验证窗口 1500 ms、停止确认窗口 1000 ms、任务截止 30000 ms。针对同一操作最多额外尝试一次，且必须满足上表恢复条件。时间均由虚拟时钟推进。动作持续时间超过观测有效期时持续刷新，禁止延长旧证据寿命。</p>
+<h2 id="11-runtime智能接入与可观测性">11. Runtime、智能接入与可观测性</h2>
+<h3 id="111-装配与运行">11.1 装配与运行</h3>
+<p>启动次序为配置校验 → 时钟与事件队列 → 契约目录 → Body 与 Provider → 能力快照 → 初始观测 → 规划和执行服务 → 开放 API。关闭时先拒绝新任务，再取消或处置在途动作，确认停止后释放资源，按依赖逆序停用 Provider。若无法确认停止，记录未决状态，不返回正常关机结论。</p>
+<p>事件包含 session_id、seq、time_ms、event_type、trace_id、epoch、适用的任务与命令 ID、payload。单个任务至少记录请求摘要、规划结果、候选淘汰、绑定、租约、授权决策、命令收发、事实变化、验证、重规划及终态。首期输出 JSONL。帧数据只保留受控引用，日志禁止包含凭据。关键控制事件不得静默丢弃，队列溢出时停止接收新动作并上报。</p>
+<p>重放以固定配置、初始世界、输入事件、随机种子和虚拟时钟驱动。不重放真实设备输出。对比计划、策略、错误码、事实变化和命令计数，忽略新生成的会话 ID。重启后不能自动恢复旧动作，需重新采集状态，未知持物时保持受限。</p>
+<h3 id="112-智能接入边界">11.2 智能接入边界</h3>
+<p>首期使用结构化 Goal。后续自然语言模块只产出目标候选及未解决参数。例如“拿瓶水”缺少交付位置时，使用已授权的默认交付区或要求澄清。识别模型可作为 Provider 输出候选观测，必须经 WorldModel 的来源与时效检查。学习策略可提出候选动作参数，仍受同一能力约束和安全门控制。模型不可写入任意事实、注册运行时代码、授予权限或操作设备句柄。</p>
+<h3 id="113-建议代码布局与模块验收">11.3 建议代码布局与模块验收</h3>
+<table>
+<thead>
+<tr>
+<th>目录</th>
+<th>首批类型</th>
+<th>独立验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>domain/</td>
+<td>Id、Pose、Predicate、Truth、Error、Snapshot</td>
+<td>单位、三值逻辑、版本兼容</td>
+</tr>
+<tr>
+<td>ports/</td>
+<td>IClock、IProvider、IWorldReader、IObservationSink</td>
+<td>可用测试替身实现，无驱动依赖</td>
+</tr>
+<tr>
+<td>body/</td>
+<td>BodyManager、DeviceManager、Topology</td>
+<td>拓扑校验、换体、失联</td>
+</tr>
+<tr>
+<td>capability/</td>
+<td>CapabilitySpec、Registry、Dispatcher</td>
+<td>联合依赖失效、去重、拒绝过时代次</td>
+</tr>
+<tr>
+<td>world/</td>
+<td>FactStore、ConditionEvaluator、EvidencePolicy</td>
+<td>过期、乱序、冲突、预测隔离</td>
+</tr>
+<tr>
+<td>skill/</td>
+<td>SkillCatalog、EffectIndex</td>
+<td>参数类型检查、按效果索引</td>
+</tr>
+<tr>
+<td>strategy/</td>
+<td>StrategyCatalog、Resolver、BoundStep</td>
+<td>多候选筛选、稳定排序、工具一致性</td>
+</tr>
+<tr>
+<td>planning/</td>
+<td>Planner、Plan、SearchBudget</td>
+<td>跳过已满足条件、循环剪枝</td>
+</tr>
+<tr>
+<td>runtime/</td>
+<td>EventLoop、TaskManager、Executor、CarryContext</td>
+<td>取消、超时、重放、资源移交</td>
+</tr>
+<tr>
+<td>safety/</td>
+<td>SafetyGate、ResourceManager、StopCoordinator</td>
+<td>拒绝旁路、锁冲突、隔离与复位</td>
+</tr>
+<tr>
+<td>adapters/sim/</td>
+<td>SimWorld、SimDevice、FaultInjector</td>
+<td>真值隔离、可控故障、固定时序</td>
+</tr>
+<tr>
+<td>app/、tests/</td>
+<td>CompositionRoot、ScenarioRunner</td>
+<td>一个程序切换配置运行全部场景</td>
+</tr>
+</tbody>
+</table>
+<h2 id="12-完整场景与验收矩阵">12. 完整场景与验收矩阵</h2>
+<h3 id="121-数据说明">12.1 数据说明</h3>
+<p>随附 <a href="RobotMind-scenarios.json">RobotMind-scenarios.json</a> 为验收数据，使用简化的测试夹具结构。测试装配器把 camera 展开为采集和观测能力，把 arm 展开为运动与保持，把 jaw 和 cup 分别展开为一对抓放操作。它不是生产 BodySpec，也不是已实现的测试程序。</p>
+<p>默认起点为 source，交付区为 delivery，两处均可达。初始真实物体在 source，目标区为空，机器人空手。对象属性由观测获得。UNSUITABLE 表示工具与物体不适配，属于 NO_COMPATIBLE_BINDING 的细分原因。主矩阵检验 PickUp 和配套 PlaceObject 的方法选择。额外故障用例按下表注入。无可行方法时要求运动和工具命令计数为零，允许必要的只读观测。</p>
+<table>
+<thead>
+<tr>
+<th>身体</th>
+<th>设备组合</th>
+<th>水瓶 0.55 kg</th>
+<th>光滑板 0.80 kg</th>
+<th>两用盒 0.40 kg</th>
+<th>重箱 30 kg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>相机、臂、夹爪</td>
+<td>夹持</td>
+<td>不适合夹持</td>
+<td>夹持</td>
+<td>超载</td>
+</tr>
+<tr>
+<td>B</td>
+<td>相机、臂、吸盘</td>
+<td>不适合吸附</td>
+<td>吸附</td>
+<td>吸附</td>
+<td>超载</td>
+</tr>
+<tr>
+<td>C</td>
+<td>相机、臂、双工具</td>
+<td>夹持</td>
+<td>吸附</td>
+<td>夹持，成本较低</td>
+<td>超载</td>
+</tr>
+<tr>
+<td>D</td>
+<td>仅相机</td>
+<td>缺能力</td>
+<td>缺能力</td>
+<td>缺能力</td>
+<td>缺能力</td>
+</tr>
+</tbody>
+</table>
+<h3 id="122-示例跟踪">12.2 示例跟踪</h3>
+<p>以 C 搬运两用盒为例。初次观测确认目标未达成且来源已知，精确位姿仍需定位。Planner 生成 LocateObject → PickUp → PlaceObject。定位后两套工具都满足要求，JawPick 成本 10，VacuumPick 成本 15。选择夹爪并锁定对应 TCP。闭合回读后验证随动与离面，持物上下文转为 HELD。放置沿用夹爪。两次稳定观测和工具脱离确认后清除持物上下文，验证完整目标，任务成功。</p>
+<p>若夹爪在首次动作前失效，余下能力满足要求时可重新绑定到吸盘。若夹爪在抬升后失联，禁止直接换吸盘重抓。此时需确认停止与物体状态，无法确认则隔离并进入 BLOCKED。这两个场景是区分“可以换实现”与“必须保留上下文”的关键验收点。</p>
+<h3 id="123-专项测试">12.3 专项测试</h3>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>输入或注入点</th>
+<th>必须观察到的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T01</td>
+<td>重复设备 ID、环形拓扑、缺失 Provider 依赖</td>
+<td>各自拒绝加载，指出字段，不发布半成品</td>
+</tr>
+<tr>
+<td>T02</td>
+<td>仅有定位目标，身体 D</td>
+<td>LocateObject 成功，无运动命令</td>
+</tr>
+<tr>
+<td>T03</td>
+<td>同名能力主版本不兼容</td>
+<td>不绑定，报告版本差异</td>
+</tr>
+<tr>
+<td>T04</td>
+<td>闭合与张开分别来自不同夹爪</td>
+<td>NO_COMPATIBLE_BINDING</td>
+</tr>
+<tr>
+<td>T05</td>
+<td>物体质量恰等于净上限，再增加 0.001 kg</td>
+<td>其他条件合格时前者通过，后者拒绝</td>
+</tr>
+<tr>
+<td>T06</td>
+<td>位姿刚好到期或缺 TCP 变换</td>
+<td>补观测或拒绝，不使用失效位姿</td>
+</tr>
+<tr>
+<td>T07</td>
+<td>乱序、相同序号、来源互相矛盾</td>
+<td>不回滚、不重复提交、冲突为 UNKNOWN</td>
+</tr>
+<tr>
+<td>T08</td>
+<td>在规划副本应用 Holding</td>
+<td>实际世界无变化，不触发成功</td>
+</tr>
+<tr>
+<td>T09</td>
+<td>闭合成功但物体仍在桌上</td>
+<td>PickUp 不成功，不进入正常放置</td>
+</tr>
+<tr>
+<td>T10</td>
+<td>仅有旧帧或释放后缺第二帧</td>
+<td>不确认 Stable，限时补观测</td>
+</tr>
+<tr>
+<td>T11</td>
+<td>已满足全部目标</td>
+<td>空计划，无动作</td>
+</tr>
+<tr>
+<td>T12</td>
+<td>已持有且持物上下文有效</td>
+<td>直接规划匹配工具的放置</td>
+</tr>
+<tr>
+<td>T13</td>
+<td>循环依赖、搜索预算耗尽</td>
+<td>有界结束，返回诊断</td>
+</tr>
+<tr>
+<td>T14</td>
+<td>另一占用者锁定机械臂</td>
+<td>不留下部分锁，超时后返回 RESOURCE_BUSY</td>
+</tr>
+<tr>
+<td>T15</td>
+<td>首次派发前夹爪失效，C 搬两用盒</td>
+<td>重解析选择吸盘，旧命令不发出</td>
+</tr>
+<tr>
+<td>T16</td>
+<td>抬升后工具失联、持物不明</td>
+<td>保留隔离并进入 BLOCKED，无自动重抓</td>
+</tr>
+<tr>
+<td>T17</td>
+<td>发令后超时，随后迟到成功事件</td>
+<td>不重复动作，迟到事件仅审计，重新观测</td>
+</tr>
+<tr>
+<td>T18</td>
+<td>持物时取消或申请换身体</td>
+<td>不自动松开，拒绝切换</td>
+</tr>
+<tr>
+<td>T19</td>
+<td>空闲切换后注入旧 epoch 命令和观测</td>
+<td>拒绝命令，旧证据不污染新身体</td>
+</tr>
+<tr>
+<td>T20</td>
+<td>维持条件失效或停止锁存</td>
+<td>停止推进，复位前无普通命令</td>
+</tr>
+<tr>
+<td>T21</td>
+<td>重复提交、重复命令、相同键不同请求</td>
+<td>单次执行，冲突请求被拒绝</td>
+</tr>
+<tr>
+<td>T22</td>
+<td>目标在区域上方但仍被夹持</td>
+<td>任务不得成功</td>
+</tr>
+<tr>
+<td>T23</td>
+<td>相同配置与事件重放两次</td>
+<td>计划、选择、错误和动作次数一致</td>
+</tr>
+<tr>
+<td>T24</td>
+<td>恶意或错误的意图候选含驱动指令</td>
+<td>拒绝未定义字段，无设备调用</td>
+</tr>
+</tbody>
+</table>
+<h2 id="13-编码顺序与交付门槛">13. 编码顺序与交付门槛</h2>
+<table>
+<thead>
+<tr>
+<th>里程碑</th>
+<th>实现范围</th>
+<th>退出条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M1 身体与能力</td>
+<td>domain、ports、虚拟设备、Body、Registry</td>
+<td>加载 A 至 D，列出可用实例、资源和限制，解释缺失能力</td>
+</tr>
+<tr>
+<td>M2 世界与证据</td>
+<td>SimWorld、观测、事实、条件求值</td>
+<td>过期、未知、冲突、真假隔离通过测试</td>
+</tr>
+<tr>
+<td>M3 技能与策略</td>
+<td>三个技能、五个策略、Resolver</td>
+<td>只做候选解析，16 组主矩阵的策略或拒绝原因符合预期</td>
+</tr>
+<tr>
+<td>M4 执行闭环</td>
+<td>Dispatcher、安全门、租约、状态机、验证</td>
+<td>单步抓取和放置可验证，取消、停止、持物移交受控</td>
+</tr>
+<tr>
+<td>M5 任务规划</td>
+<td>Planner、Goal、Task、重规划</td>
+<td>同一任务跨身体执行，已满足条件可跳过</td>
+</tr>
+<tr>
+<td>M6 回归与冻结</td>
+<td>故障注入、事件重放、依赖检查</td>
+<td>16 组主矩阵与 24 项专项测试全部通过，保留可复现实验记录</td>
+</tr>
+</tbody>
+</table>
+<p><strong>首个开发任务</strong>　只实现 M1 的只读能力查询。输入身体清单，输出每项能力的实例、依赖设备、健康状态、限制和不可用原因。先验证“换配置即可改变可用能力”，再增加抓取策略。不要在 M1 引入自然语言、真实电机控制或复杂规划器。</p>
+<p><strong>版本验收</strong>　相同可执行文件和相同技能定义完成全部身体测试。新增同契约虚拟夹爪只改适配或配置。新增抓取方式允许增加契约、Provider 和策略，但不修改 PickUp 的业务语义。每条普通命令可追溯至绑定、资源和授权记录。每次任务成功可追溯至有效证据。每次失败明确是不可行、等待、证据不足还是执行结果不确定。</p>
+<p>后续接入移动底盘时扩展位置关系、可达性、导航技能和相应能力。接入真机时优先替换一个 Provider，并使用同一契约测试对照仿真与实机。多任务并行、分布式部署、持续学习和动态工具更换均需另行评审资源与失败语义。</p></main></body></html>
