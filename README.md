@@ -1,28 +1,86 @@
-# RobotMind V0.0.4
+# RobotMind V0.0.7
 
-C++20 单进程虚拟身体与能力模型。设计基线见 [Device 与 Body](plan/RobotMind-V0.0.1.md)。原始配置和 Schema 统一保留在 [plan/V0.0.1](plan/V0.0.1)，无需复制到工作目录。没有设备驱动、能力执行或真实硬件控制。
+C++20 单进程虚拟身体与能力模型。设计基线见 [Device 与 Body](plan/RobotMind-V0.0.1.md)。原始配置和 Schema 统一保留在 [plan/V0.0.1](plan/V0.0.1)，无需复制到工作目录。技能执行仅作用于虚拟工作台，无真机驱动和硬件控制。
 
 ## 构建与测试
 
 使用 Visual Studio 的 x64 Developer PowerShell，确保 CMake 3.21 以上和 Ninja 在 PATH 中。构建无需联网或安装 XEngine。
 
 ```powershell
-Set-Location D:\codex\RobotMind
-cmake -S . -B build-v004 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
-cmake --build build-v004 -j 3
-ctest --test-dir build-v004 --output-on-failure
-.\build-v004\BodyInspector.exe .\plan\V0.0.1\robot_d.json
-.\build-v004\BodyInspector.exe .\plan\V0.0.1\robot_a.json --simulate
+cmake -S . -B build-v007 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
+cmake --build build-v007 -j 3
+ctest --test-dir build-v007 --output-on-failure
+.\build-v007\BodyInspector.exe .\plan\V0.0.1\robot_d.json
+.\build-v007\BodyInspector.exe .\plan\V0.0.1\robot_a.json --simulate
 ```
 
-默认只读配置，对应 LOADED / CREATED / UNKNOWN。加 `--simulate` 后使用模拟器完成离线、初始化和自检，显示 ACTIVE / READY / HEALTHY。退出码 0 表示成功，1 表示加载或激活失败，2 表示命令行参数错误。Release 版可将目录改成 build-v004-release，并指定 CMAKE_BUILD_TYPE=Release。
+默认只读配置，对应 LOADED / CREATED / UNKNOWN。加 `--simulate` 后使用模拟器完成离线、初始化和自检，显示 ACTIVE / READY / HEALTHY。退出码 0 表示成功，1 表示加载或激活失败，2 表示命令行参数错误。Release 版可将目录改成 build-v007-release，并指定 CMAKE_BUILD_TYPE=Release。
+
+## V0.0.7 执行、安全与恢复
+
+[详细设计](plan/RobotMind-V0.0.7.md) · [执行接口](include/robotmind/execution/runtime.h) · [租约接口](include/robotmind/execution/resources.h) · [运行配置](configs/execution.json) · [专项测试](tests/ExecutionTests.cpp)
+
+在仓库根目录运行。无参数时，ExecutionInspector 按独立场景夹具验证 16 个组合。7 个可行组合各自在同一会话内完成抓取、原工具持物移交和放置。其余 9 格验证拒绝原因及物理调用为零。
+
+```powershell
+.\build-v007\ExecutionInspector.exe
+.\build-v007\ExecutionInspector.exe configs/execution-normal.json
+.\build-v007\ExecutionInspector.exe configs/execution-carry-loss.json
+ctest --test-dir build-v007 -R '^(E[0-9]+|execution_acceptance)$' --output-on-failure
+```
+
+脚本按顺序提交步骤，前一步成功才提交下一步。正常脚本中身体 C 使用夹爪搬运两用盒。故障脚本在抬升后断开原夹爪，应看到 DEVICE_LOST、UNCERTAIN、停止回读和 BLOCKED。检查器退出码 0 表示运行与审计完成，业务结果看 JSONL 中的终态。格式错误、未命中的故障和断言失败返回非零。
+
+- Runtime 的调用方负责串行驱动 tick。等待后继步骤时仍须推进虚拟时间，以便续租、采样和检查任务截止。资源与端口的生命周期应覆盖 Runtime。
+- 控制端口和传感器由仿真装配提供。普通命令仅经安全门派发，单次回执不能代替完整技能后置条件。取消不自动松开工具。复核、接管和复位使用独立的仿真权限。
+- execution_acceptance 在构建目录写入 execution-matrix.jsonl 与 execution-faults.jsonl，逐行对照两轮归一化回放。E01 至 E32 另行覆盖故障、时序、授权和隔离。Debug 和 Release 可分别用 Get-FileHash 对照两个文件。
+- 本版只接受内部步骤和仿真脚本。任务分解、自动规划与重规划留给 M5。仿真时间和授权不能用于真机安全控制。
+
+## V0.0.6 技能与策略系统
+
+[详细设计](plan/RobotMind-V0.0.6.md) · [解析接口](include/robotmind/strategy/resolver.h) · [技能配置](configs/skills.json) · [策略配置](configs/strategies.json) · [绑定档案](configs/binding-profiles.json) · [专项测试](tests/StrategyTests.cpp)
+
+在仓库根目录运行。无参数时检查器依次解析 A 至 D 的 16 个抓取请求，并为 7 个合格组合另建持物夹具，检查正式放置。单请求模式接受身体代号、场景物体名和步骤 JSON。示例使用身体 C 和两用盒。
+
+```powershell
+.\build-v007\StrategyInspector.exe
+.\build-v007\StrategyInspector.exe C box configs/step-pick.json
+ctest --test-dir build-v007 -R '^(S[0-9]+|strategy_acceptance)$' --output-on-failure
+```
+
+每个请求输出一行 JSONL。示例中 JawPick 与 VacuumPick 均合格，成本分别为 10 和 15，选择 JawPick。witness 给出 JawPlace 的释放见证。仅 SELECTED 产生绑定提案。NEED_OBSERVATION 要求补证，WAIT_RESOURCE 表示当前占用冲突，NO_COMPATIBLE_BINDING 需查看 reason 和各组合的 failures。单请求模式使用初始空手场景，直接请求放置会被拒绝。矩阵断言失败、非法输入和预算耗尽返回非零退出码。
+
+strategy_acceptance 在构建目录写入 strategy-matrix.jsonl，比较两轮回放并检查解析模块依赖。S01 至 S22 覆盖配置、候选、边界、冲突、失效与持物连续性。整个 M3 只读解析，不执行抓放、不申请租约。验证所需的后续帧在执行期提供。
+
+## V0.0.5 世界模型与条件系统
+
+[详细设计](plan/RobotMind-V0.0.5.md) · [领域类型](include/robotmind/domain/world.h) · [读写端口](include/robotmind/ports/world.h) · [运行入口](include/robotmind/world/model.h) · [验收测试](tests/WorldTests.cpp)
+
+从仓库根目录运行。检查器使用已激活身体的注册表作用域，回放虚拟传感器和动作影响事件，全程不发送设备命令。
+
+```powershell
+.\build-v007\WorldInspector.exe plan/V0.0.1/robot_c.json configs/providers.json configs/world.json configs/world-initial.json configs/world-delivery.json
+.\build-v007\WorldInspector.exe plan/V0.0.1/robot_c.json configs/providers.json configs/world.json configs/world-initial.json configs/world-conflict.json
+ctest --test-dir build-v007 -R '^(W[0-9]+|world_)' --output-on-failure
+```
+
+输出为 JSONL。每行包含虚拟时间、事件、事实变化、验证状态和完整条件树。查询成功退出 0，包括 FALSE 和 UNKNOWN，输入或回放失败退出 1，命令行参数错误退出 2。world_acceptance 会把两条轨迹各回放两次，比较规范化结果，并在构建目录保留 world-delivery.jsonl 和 world-conflict.jsonl。
+
+| 场景 | 应观察到的结果 |
+|---|---|
+| 交付 | 1010 ms 拒绝释放前采样的迟到帧。1050 ms 等待第二帧，1250 ms 完成交付验证。1650 ms 首帧到期，实时条件变为 UNKNOWN，已验证的历史尝试仍为 VERIFIED |
+| 冲突 | 质量观测 0.55 kg 与 1.3 kg 冲突时条件为 UNKNOWN。第二来源在 302 ms 到期后恢复 TRUE |
+
+单个 WorldScope 固定一个身体与一个目标，FactKey 的第二项按谓词表示区域、表面、工具或坐标系。写入前通过 connect 绑定来源与代次。每轮观测使用相同 Round 和采样时间，在所有分量投递后调用 sealFrame。跨来源联合观测由调用方统一分配轮次。替换来源时调用 revoke，重新连接递增后的代次。使用者定期调用 drainChanges 取出事件，积压 4096 个变更集后须先清空队列。
+
+当前按固定工作台小场景全量推导，再按事实内容差异发布版本。传感器时间均为同一虚拟时钟的毫秒数，位姿坐标为米。世界配置、仿真初态与脚本分开加载。业务读取 WorldPort，规划预测只能写入独立副本。M3 读取世界快照选择策略，M4 用新观测验收执行结果。
 
 ## V0.0.4 能力解析与选择
 
 [设计](plan/RobotMind-V0.0.4.md) · [数据结构与接口](include/robotmind/capability/resolver.h) · [运行入口](include/robotmind/capability/runtime.h) · [评估与复核](src/capability/resolver.cpp) · [策略与排序键](src/capability/selection.cpp) · [测试](tests/ResolverTests.cpp)
 
 ```powershell
-.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json --demo-resolver
+.\build-v007\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json --demo-resolver
 ```
 
 示例以 0.06 m 目标开度请求 jaw.close。额定载荷要求为 0.8 kg 时选中夹爪，改为 1.3 kg 后报告 LIMIT_VIOLATION。模拟夹爪故障使原提案失效，恢复后重新选择。全程不发送动作指令。
@@ -56,7 +114,7 @@ S01–S39 在 ResolverTests 中运行，含固定种子 41004 的 200 轮独立�
 [设计说明](plan/RobotMind-V0.0.3.md) · [运行入口](include/robotmind/capability/runtime.h) · [快照与索引](include/robotmind/capability/registry.h) · [回归测试](tests/RegistryTests.cpp)
 
 ```powershell
-.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json --demo-fault
+.\build-v007\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json --demo-fault
 ```
 
 此演示取双工具身体 C 的八个实例，反查 gripper_main 的两个依赖项。注入夹爪故障时可用数降为 6，恢复时回到 8。两次各重评 2 项。不发送控制命令。
@@ -78,8 +136,8 @@ S01–S39 在 ResolverTests 中运行，含固定种子 41004 的 200 轮独立�
 [设计基线](plan/RobotMind-V0.0.2.md) · [装配清单](configs/providers.json) · [测试](tests/capability.cpp)
 
 ```powershell
-.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json
-.\build-v004\CapabilityInspector.exe .\plan\V0.0.1\robot_a.json .\configs\providers.json --jaw-close-m 0.065
+.\build-v007\CapabilityInspector.exe .\plan\V0.0.1\robot_c.json .\configs\providers.json
+.\build-v007\CapabilityInspector.exe .\plan\V0.0.1\robot_a.json .\configs\providers.json --jaw-close-m 0.065
 ```
 
 检查器使用模拟自检，显示实例、依赖、资源和约束来源。A、B、C、D、custom 的实例数分别为 6、6、8、2、0。带 --jaw-close-m 时只校验夹爪目标开度，单位为米。0.065 在 A 与 C 上通过，0.11 超出上限，B 与 D 缺少该操作。拒绝或装配失败返回 1，命令行格式错误返回 2。整个过程不发出动作。

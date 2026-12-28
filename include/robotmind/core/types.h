@@ -104,6 +104,7 @@ namespace robotmind
 		using _TyArray = std::vector<PropertyValue>;
 		using _TyObject = std::map<std::string, PropertyValue>;
 		std::variant<bool, int64_t, double, std::string, _TyArray, _TyObject> m_value;
+		bool operator==(const PropertyValue&) const = default;
 	};
 
 	class PropertySet

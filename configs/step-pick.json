@@ -1,0 +1,26 @@
+{
+  "request_id": "q1",
+  "task_id": "t1",
+  "step_id": "s2",
+  "skill_id": "PickUp",
+  "version": 1,
+  "args": {
+    "r": {
+      "kind": "Body",
+      "id": "robot_c"
+    },
+    "o": {
+      "kind": "Object",
+      "id": "box"
+    },
+    "s": {
+      "kind": "Surface",
+      "id": "source"
+    }
+  },
+  "destination": {
+    "kind": "Zone",
+    "id": "delivery"
+  },
+  "deadline_ms": 9000
+}

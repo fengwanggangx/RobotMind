@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "task_timeout_ms": 30000,
+  "resource_wait_ms": 2000,
+  "observation_ttl_ms": 1000,
+  "verification_ms": 1500,
+  "stop_ack_ms": 1000,
+  "lease_ttl_ms": 1200,
+  "renew_every_ms": 400,
+  "refresh_every_ms": 250,
+  "extra_observations": 2,
+  "extra_attempts": 1
+}

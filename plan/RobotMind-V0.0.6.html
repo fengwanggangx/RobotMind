@@ -1,0 +1,836 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RobotMind V0.0.6 &#183; 技能与策略系统</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:#203446;font:16px/1.8 "Microsoft YaHei",sans-serif}nav{position:fixed;width:285px;top:0;bottom:0;overflow:auto;background:#102b3f;color:white;padding:28px 18px;font-size:14px}nav b{font: bold 23px Arial;color:#71e2cd}nav a{color:#edfafc}ul{padding-left:21px}nav ul{list-style:none;padding:0}nav li{margin:8px 0}nav li li{margin:2px 0 2px 16px;font-size:13px}nav li li a{color:#b8cfdb}main{margin-left:285px;padding:32px 5vw;max-width:1450px}h1{font-size:30px;line-height:1.45}h2{margin-top:50px;border-top:3px solid #14847d;padding-top:15px;color:#085d5b}h3{margin-top:32px}a{color:#04766f;text-decoration:none}a:hover{text-decoration:underline}table{width:100%;border-collapse:collapse;background:white;font-size:14px}td,th{border:1px solid #d5e1e6;text-align:left;vertical-align:top;padding:9px;overflow-wrap:anywhere}th{background:#163c52;color:white}tr:nth-child(even){background:#ecf3f6}pre{background:#102b3f;color:#e8f9ff;padding:20px;overflow:auto;border-radius:8px;font:14px/1.6 Consolas,monospace}li{margin:.4em 0}h2,h3{scroll-margin-top:15px}
+@media(max-width:950px){nav{position:static;width:100%;max-height:35vh}main{margin:0;padding:16px}table{display:block;overflow:auto}}
+@media print{nav{display:none}main{margin:0;padding:0}body,td,th,pre{color:black;background:white;font-size:10pt}pre{white-space:pre-wrap}tr,pre{break-inside:avoid}h2,h3{break-after:avoid}}
+ nav a{overflow-wrap:anywhere}td:first-child{min-width:4em}td{line-height:1.65}td{word-break:normal} nav a{display:block} @media print{h2,h3{break-after:avoid}}</style><body><nav><b>RobotMind</b>　V0.0.6<div class="toc">
+<ul>
+<li><a href="#1">1. 交付范围与依赖</a><ul>
+<li><a href="#11">1.1 数据流</a></li>
+<li><a href="#12">1.2 复用现有接口</a></li>
+</ul>
+</li>
+<li><a href="#2">2. 输入契约与快照</a><ul>
+<li><a href="#21">2.1 请求和上下文</a></li>
+<li><a href="#22">2.2 联合绑定档案</a></li>
+</ul>
+</li>
+<li><a href="#3">3. 技能契约与目录</a><ul>
+<li><a href="#31-skillspec">3.1 SkillSpec</a></li>
+<li><a href="#32">3.2 效果和证据</a></li>
+</ul>
+</li>
+<li><a href="#4">4. 策略描述与阶段协议</a><ul>
+<li><a href="#41-strategyspec">4.1 StrategySpec</a></li>
+<li><a href="#42">4.2 阶段表</a></li>
+<li><a href="#43">4.3 参数来源与加载检查</a></li>
+</ul>
+</li>
+<li><a href="#5">5. 联合解析算法</a><ul>
+<li><a href="#51">5.1 端口与执行顺序</a></li>
+<li><a href="#52">5.2 不可放宽的组合条件</a></li>
+<li><a href="#53">5.3 抓取前检查放置路径</a></li>
+</ul>
+</li>
+<li><a href="#6">6. 决策、绑定和失效</a><ul>
+<li><a href="#61">6.1 状态归并与排序</a></li>
+<li><a href="#62">6.2 资源与持物连续性</a></li>
+<li><a href="#63-boundstep">6.3 BoundStep 与复查</a></li>
+</ul>
+</li>
+<li><a href="#7">7. 诊断与可复现验收</a><ul>
+<li><a href="#71">7.1 检查器输出</a></li>
+<li><a href="#72">7.2 夹具装配</a></li>
+<li><a href="#73">7.3 主矩阵</a></li>
+<li><a href="#74">7.4 专项测试</a></li>
+</ul>
+</li>
+<li><a href="#8">8. 实施顺序与退出条件</a></li>
+</ul>
+</div>
+</nav><main><h1 id="robotmind-v006">RobotMind V0.0.6｜技能与策略系统</h1>
+<p><strong>详细设计 · M3 技能与策略 · C++20 单进程仿真 · 已实现</strong></p>
+<p><a href="../README.md">运行说明</a> · <a href="../include/robotmind/strategy/resolver.h">领域数据与解析端口</a> · <a href="../src/adapters/json/strategy.cpp">目录编译</a> · <a href="../src/strategy/resolver.cpp">联合解析</a> · <a href="../tests/StrategyTests.cpp">专项测试</a> · <a href="../tests/strategyAcceptance.cmake">回放验收</a></p>
+<p><strong>实现说明</strong>　首版采用封闭的三个技能和五个策略模板。目录在临时值中编译完成，调用方只发布成功的只读快照。检查器使用固定的项目配置路径。仿真工作台与基座同轴，档案提供平移、工具偏移及区域目标。解析按角色稳定枚举，完整组合逐项检查，缺角色时提前返回，搜索预算限制总展开量。抓取与配套放置分别检查观测角色。资源与持物由只读视图提供，实际执行、授权及租约变更留给 M4。</p>
+<p><a href="RobotMind-V1.0.html">总体架构 §7、§8、§12、§13</a> · <a href="RobotMind-V0.0.4.html">V0.0.4 能力选择</a> · <a href="RobotMind-V0.0.5.html">V0.0.5 世界与证据</a> · <a href="RobotMind-scenarios.json">主矩阵</a></p>
+<p><strong>目标</strong>　给定一个已实例化的技能步骤、当前身体与世界快照，列出所有可行方法及淘汰依据，生成至多一个可复查的绑定提案。相同输入、版本与虚拟时间必须产生相同结论。</p>
+<p><strong>贯穿示例</strong>　身体 C 面对两用盒时，夹持和吸附都可行。夹持成本 10，吸附成本 15，选 JawPick 并给出 JawPlace 可行的依据。如果夹爪无法张开，即便能闭合也不能选它。若已用夹爪持物，复查发现夹爪失效，则禁止改用吸盘。</p>
+<h2 id="1">1. 交付范围与依赖</h2>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>本版职责</th>
+<th>边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>技能</td>
+<td>三份技能契约、表达式编译、效果索引、参数绑定</td>
+<td>不搜索任务计划，不把预期效果写入世界</td>
+</tr>
+<tr>
+<td>策略</td>
+<td>五份策略、角色与数据流、约束、阶段和验证描述</td>
+<td>不创建动作线程、不执行阶段</td>
+</tr>
+<tr>
+<td>解析</td>
+<td>只读枚举、抓放联合检查、排序、绑定、复查</td>
+<td>不持有 Provider、世界写端口或租约管理器</td>
+</tr>
+<tr>
+<td>仿真检查器</td>
+<td>同一程序加载 A 至 D，构造观测，输出候选报告，核对 16 格</td>
+<td>无派发、无真机、无运动或工具命令</td>
+</tr>
+<tr>
+<td>后续</td>
+<td>M4 负责资源、授权、执行、验证与持物状态变迁，M5 负责目标分解和重规划</td>
+<td>M3 只定义交接数据及拒绝条件</td>
+</tr>
+</tbody>
+</table>
+<h3 id="11">1.1 数据流</h3>
+<pre><code class="language-text">技能 JSON + 策略 JSON + 能力定义 → 校验、编译 → CatalogSnapshot
+身体、设备、Provider 状态 → CapabilityRuntime → ResolutionFrame
+仿真传感器 → ObservationPort → WorldModel → WorldSnapshot
+拓扑、标定与限制 → BindingProfile       占用记录、持物记录 → 只读视图
+                                  ↓ 同一时刻冻结
+StepRequest + ResolutionContext → StrategyResolver.probe → StrategyReport
+                                → StrategyResolver.bind  → Report + BoundStep?
+BoundStep + 新上下文             → revalidate             → 有效或逐项失效原因
+</code></pre>
+<p>检查器在解析前完成仿真输入和时间推进。解析过程中只读冻结值，不调用可能推进过期处理的 snapshot(now)，不读取模拟器真值，不按身体名称或对象名称分支。身体切换、配置更新与快照装配在 Runtime 的同一串行边界完成。装配期间版本变化则丢弃整组输入并返回 SCOPE_CHANGED。</p>
+<h3 id="12">1.2 复用现有接口</h3>
+<ul>
+<li><a href="../include/robotmind/capability/resolver.h">CapabilityResolver</a> 负责单个能力需求。联合解析读取完整候选及检查项，保留被占用和缺少证据的候选。禁止把各角色的第一名直接拼接成策略。</li>
+<li><a href="../include/robotmind/capability/registry.h">RegistryScope 与 InstanceHandle</a> 提供实例身份。<a href="../include/robotmind/capability/instance.h">CapabilityInstance</a> 提供设备引用、节点、服务、有效限制和资源。操作不同的实例可指向同一设备。</li>
+<li><a href="../include/robotmind/domain/world.h">世界类型</a> 和 <a href="../include/robotmind/ports/world.h">条件端口</a> 提供 compile、evaluate、Dependencies 和解释树。使用一个活动身体、一个活动对象。先校验实体身份再映射到省略身体和对象的 FactKey。</li>
+<li>下文新增的目录、档案、视图与端口均为设计接口。沿用既有 Result、Error 和结构化字段路径。联合报告取名 StrategyReport 与 CombinationReport，避免与单能力 ResolutionReport、CandidateReport 混用。</li>
+</ul>
+<h2 id="2">2. 输入契约与快照</h2>
+<h3 id="21">2.1 请求和上下文</h3>
+<table>
+<thead>
+<tr>
+<th>记录</th>
+<th>必需数据与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>StepRequest</td>
+<td>request_id、task_id、step_id、skill_id、version、args、deadline_ms。ID 非空，deadline_ms 为同一单调时钟下的绝对截止点</td>
+</tr>
+<tr>
+<td>DeliveryIntent</td>
+<td>PickUp 必填 destination，类型 Zone，作为后续释放约束单独传入。其他请求不得携带。缺失返回 DESTINATION_REQUIRED</td>
+</tr>
+<tr>
+<td>ResolutionContext</td>
+<td>now_ms、ResolutionFrame、WorldSnapshot、CatalogSnapshot、BindingProfile、ResourceView、可选 CarryView、搜索预算</td>
+</tr>
+<tr>
+<td>CatalogSnapshot</td>
+<td>schema_version、revision、已编译的技能与策略、按有符号效果及技能版本建立的索引</td>
+</tr>
+<tr>
+<td>ResourceView</td>
+<td>scope、revision、每项资源的完整占用集合、owner、访问模式及有效期。明确空集合表示空闲，缺记录表示未知</td>
+</tr>
+<tr>
+<td>CarryView</td>
+<td>context_id、revision、task_id、object_id、scope、状态、原运动与抓持句柄、工具设备、release 句柄、TCP、标定版本、保留资源及租约引用、有效期</td>
+</tr>
+</tbody>
+</table>
+<p>校验顺序为字段与版本、截止时间、快照一致性、实体、持物限制。错误返回首个类别及同类全部字段路径，不进入候选排序。未知技能和版本分别返回 UNKNOWN_SKILL、SKILL_VERSION_MISMATCH。对齐 RegistryScope 与 WorldScope 的 session、body、epoch、config，另核对世界配置 revision、标定、档案绑定版本及快照时间。不同域的 revision 不相互比较。保留原运行时会话身份，跨进程复用序列化提案无效。</p>
+<pre><code class="language-json">{
+  &quot;request_id&quot;: &quot;q1&quot;, &quot;task_id&quot;: &quot;t1&quot;, &quot;step_id&quot;: &quot;s2&quot;,
+  &quot;skill_id&quot;: &quot;PickUp&quot;, &quot;version&quot;: 1,
+  &quot;args&quot;: {
+    &quot;r&quot;: {&quot;kind&quot;: &quot;Body&quot;, &quot;id&quot;: &quot;robot_c&quot;},
+    &quot;o&quot;: {&quot;kind&quot;: &quot;Object&quot;, &quot;id&quot;: &quot;box&quot;},
+    &quot;s&quot;: {&quot;kind&quot;: &quot;Surface&quot;, &quot;id&quot;: &quot;source&quot;}
+  },
+  &quot;destination&quot;: {&quot;kind&quot;: &quot;Zone&quot;, &quot;id&quot;: &quot;delivery&quot;},
+  &quot;deadline_ms&quot;: 9000
+}
+</code></pre>
+<h3 id="22">2.2 联合绑定档案</h3>
+<p>在身体及世界配置之外增加只读 BindingProfile，补足单个能力无法描述的组合关系。每条记录有稳定 ID 与 revision。档案由装配层按当前身体解析，不能含策略优先级、期望结果或按对象列出的选法。</p>
+<table>
+<thead>
+<tr>
+<th>记录</th>
+<th>数据</th>
+<th>校验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>chain</td>
+<td>arm 节点、tool 节点、世界工具别名、tcp_id、基座、有效变换、calibration、arm_net_kg、combined_kg</td>
+<td>节点与实际设备相符，工具属于该运动链，TCP 唯一，标定与世界匹配</td>
+</tr>
+<tr>
+<td>perception</td>
+<td>capture 输出格式、observe 接收格式、相机坐标系、内参版本、可见区域、可观测通道及获准来源</td>
+<td>帧、外参和标定可衔接，输出与证据通道对应</td>
+</tr>
+<tr>
+<td>geometry</td>
+<td>世界到基座变换、源抓取偏移、目标区放置位姿、接近高度、撤离高度、工作空间界限</td>
+<td>位姿有限、四元数有效、单位一致、目标点在区内、支撑面存在</td>
+</tr>
+<tr>
+<td>operation</td>
+<td>速度、开爪目标、夹持目标生成规则、吸附和释放 profile_id、仿真可达范围</td>
+<td>引用能力定义并校验类型、单位、静态上下限与工具兼容性</td>
+</tr>
+</tbody>
+</table>
+<p>档案引用不存在的设备、重复键、非正质量上限或错误单位，拒绝装配。没有某种工具允许没有对应记录。已存在工具缺少组合许可、静态 TCP 或必要上限时屏蔽该组合并报告缺项，不能用身体最大载荷代填。动态变换过期可补观测。静态表不存储物体质量、宽度或适配性。</p>
+<h2 id="3">3. 技能契约与目录</h2>
+<h3 id="31-skillspec">3.1 SkillSpec</h3>
+<p>目录文件根为 schema_version = 1、revision 与 skills 数组。每项含 id、version、parameters、pre、hold、expected_effects、post、evidence、timeout_ms。版本和超时为正整数，参数使用 V0.0.5 实体类型。LocateObject 的 r 由当前身体隐式注入，其余参数须精确提供。身份可解析指唯一绑定活动对象 ID，定位前无需已知坐标或已有跟踪证据。</p>
+<table>
+<thead>
+<tr>
+<th>技能与参数</th>
+<th>pre</th>
+<th>hold（含进入检查）</th>
+<th>expected_effects 与 post，同行合取</th>
+<th>超时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LocateObject(o:Object)，隐式 r:Body</td>
+<td>实体解析成功，条件列表为空</td>
+<td>Ready(r)</td>
+<td>Located(o)</td>
+<td>3000 ms</td>
+</tr>
+<tr>
+<td>PickUp(r:Body,o:Object,s:Surface)</td>
+<td>Located(o)、SupportedBy(o,s)、CarryFree(r)</td>
+<td>Ready(r)、IdentityConsistent(o)</td>
+<td>Holding(r,o)、¬SupportedBy(o,s)、¬CarryFree(r)</td>
+<td>8000 ms</td>
+</tr>
+<tr>
+<td>PlaceObject(r:Body,o:Object,z:Zone)</td>
+<td>Holding(r,o)、PlacementAllowed(z)</td>
+<td>Ready(r)、PlacementAllowed(z)</td>
+<td>At(o,z)、SupportedBy(o,z)、Stable(o,z)、¬Holding(r,o)、CarryFree(r)</td>
+<td>8000 ms</td>
+</tr>
+</tbody>
+</table>
+<p>列表元素为 V0.0.5 JSON 条件节点。仅 pre 可为空，表示无额外世界谓词。编译时对非空列表包装 parameters 和 condition.all。SupportedBy 的 Zone 参数按世界配置解析到 support_surface，保留区域配置依赖。¬P 只在 P 明确为假时成立。</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;LocateObject&quot;, &quot;version&quot;: 1,
+  &quot;parameters&quot;: {&quot;r&quot;: &quot;Body&quot;, &quot;o&quot;: &quot;Object&quot;},
+  &quot;pre&quot;: [],
+  &quot;hold&quot;: [{&quot;pred&quot;: &quot;Ready&quot;, &quot;args&quot;: [{&quot;var&quot;: &quot;r&quot;}]}],
+  &quot;expected_effects&quot;: [{&quot;pred&quot;: &quot;Located&quot;, &quot;args&quot;: [{&quot;var&quot;: &quot;o&quot;}]}],
+  &quot;post&quot;: [{&quot;pred&quot;: &quot;Located&quot;, &quot;args&quot;: [{&quot;var&quot;: &quot;o&quot;}]}],
+  &quot;evidence&quot;: [&quot;object_tracking&quot;, &quot;calibrated_pose&quot;],
+  &quot;timeout_ms&quot;: 3000
+}
+</code></pre>
+<h3 id="32">3.2 效果和证据</h3>
+<table>
+<thead>
+<tr>
+<th>技能</th>
+<th>必须覆盖的语义证据</th>
+<th>M4 的成功判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LocateObject</td>
+<td>object_tracking、calibrated_pose</td>
+<td>本次观测证明身份及有效世界位姿，返回位姿、采样时间、标定及事实版本</td>
+</tr>
+<tr>
+<td>PickUp</td>
+<td>tool_feedback、object_tracking、support_observation、occupancy</td>
+<td>指定工具接合、两帧随动、原支撑明确消失、身体非空闲，全部 post 同时成立</td>
+</tr>
+<tr>
+<td>PlaceObject</td>
+<td>tool_feedback、object_tracking、support_observation、occupancy、stability</td>
+<td>释放后确认脱离、空闲、区域、目标面支撑及两帧稳定，使用实际观测位置</td>
+</tr>
+</tbody>
+</table>
+<p>M3 检查来源、通道与阶段是否覆盖要求。尚未执行的动作不要求当前已有其结果。M4 按 V0.0.5 的动作影响与验证窗口取得新证据。闭合、达到压力或释放回执均不能替代 post。技能文件禁止设备、工具实现、Provider、命令与成本字段。</p>
+<p>效果仅允许谓词或单层否定谓词。规范化为符号、极性、按序类型化实参。拒绝重复、相反效果及缺少证明的效果。本版要求每项效果直接出现在 post 顶层合取中，谓词内部推导复用世界规则，不尝试一般逻辑蕴含。by_effect 按符号、极性、类型签名返回稳定排序的技能与参数位置映射。查询 ¬Holding 得到 PlaceObject，查询 Holding 得到 PickUp。索引只供查询，不判定当前可执行性。</p>
+<h2 id="4">4. 策略描述与阶段协议</h2>
+<h3 id="41-strategyspec">4.1 StrategySpec</h3>
+<p>目录文件根为 schema_version = 1、revision 与 strategies 数组。每项以 (id, version) 唯一标识，精确引用 (skill_id, skill_version)。同一快照每个策略 ID 只激活一个版本。cost 为非负 32 位整数。roles 为角色到最低能力版本的映射，constraints 为封闭的联合检查名，applicable 为条件列表，stages 为有序数组，retain 为跨步骤保留角色，release_strategy 为抓取专用的配套策略引用。</p>
+<table>
+<thead>
+<tr>
+<th>策略 v1</th>
+<th>必需角色，均要求 1.0 兼容</th>
+<th>适用与配对</th>
+<th>cost</th>
+<th>retain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VisualLocate</td>
+<td>capture、observe</td>
+<td>相机与算法兼容，覆盖搜索区域</td>
+<td>1</td>
+<td>空</td>
+</tr>
+<tr>
+<td>JawPick</td>
+<td>capture、observe、move、open、close</td>
+<td>Graspable(o)，宽度及夹爪限制，JawPlace v1</td>
+<td>10</td>
+<td>move、close 对应的臂和工具</td>
+</tr>
+<tr>
+<td>VacuumPick</td>
+<td>capture、observe、move、on</td>
+<td>Suctionable(o)，吸附配置有效，VacuumPlace v1</td>
+<td>15</td>
+<td>move、on 对应的臂和工具</td>
+</tr>
+<tr>
+<td>JawPlace</td>
+<td>capture、observe、move、open</td>
+<td>原夹爪、原臂与原 TCP</td>
+<td>10</td>
+<td>延续原保留项至清除</td>
+</tr>
+<tr>
+<td>VacuumPlace</td>
+<td>capture、observe、move、off</td>
+<td>原吸盘、原臂与原 TCP</td>
+<td>15</td>
+<td>延续原保留项至清除</td>
+</tr>
+</tbody>
+</table>
+<p>角色分别映射至 camera.capture、scene.observe、arm.move、jaw.open、jaw.close、vacuum.on、vacuum.off。首期只有上述五种策略。可选 arm.hold 不作为正常运动的隐含能力，后续恢复若需要须显式声明。策略不能引用实例 ID、直接设备 ID 或物体名称。</p>
+<p>下面给出完整定位策略。阶段使用已注册模板，模板固定输入输出类型、完成事件和允许的影响。失败分支 stop 表示停止推进并上报，observe_only 表示仅在当前验证预算内补采。</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;VisualLocate&quot;, &quot;version&quot;: 1,
+  &quot;skill_id&quot;: &quot;LocateObject&quot;, &quot;skill_version&quot;: 1, &quot;cost&quot;: 1,
+  &quot;roles&quot;: {
+    &quot;capture&quot;: {&quot;name&quot;: &quot;camera.capture&quot;, &quot;major&quot;: 1, &quot;minor&quot;: 0},
+    &quot;observe&quot;: {&quot;name&quot;: &quot;scene.observe&quot;, &quot;major&quot;: 1, &quot;minor&quot;: 0}
+  },
+  &quot;constraints&quot;: [&quot;frame_compatible&quot;, &quot;evidence_coverage&quot;],
+  &quot;applicable&quot;: [], &quot;retain&quot;: [],
+  &quot;stages&quot;: [
+    {&quot;id&quot;: &quot;image&quot;, &quot;template&quot;: &quot;capture&quot;, &quot;role&quot;: &quot;capture&quot;, &quot;timeout_ms&quot;: 500, &quot;failure&quot;: &quot;stop&quot;},
+    {&quot;id&quot;: &quot;detect&quot;, &quot;template&quot;: &quot;observe&quot;, &quot;role&quot;: &quot;observe&quot;, &quot;frame_from&quot;: &quot;image.frame&quot;, &quot;timeout_ms&quot;: 800, &quot;failure&quot;: &quot;stop&quot;},
+    {&quot;id&quot;: &quot;transform&quot;, &quot;template&quot;: &quot;to_world&quot;, &quot;timeout_ms&quot;: 400, &quot;failure&quot;: &quot;stop&quot;},
+    {&quot;id&quot;: &quot;confirm&quot;, &quot;template&quot;: &quot;submit_verify&quot;, &quot;timeout_ms&quot;: 1300, &quot;failure&quot;: &quot;observe_only&quot;}
+  ]
+}
+</code></pre>
+<h3 id="42">4.2 阶段表</h3>
+<p>所有阶段均要求前一阶段完成、当前 hold 为真、预算未耗尽。首阶段还要求 pre。下表括号为阶段最大毫秒数。各阶段有效截止取阶段上限、技能总截止和请求截止的最早值。仅验证的证据不足可追加最多两轮采集，不重置时限，不重复物理动作。</p>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th>顺序与预算</th>
+<th>特有门槛</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VisualLocate</td>
+<td>capture(500) → observe(800) → to_world(400) → submit_verify(1300)</td>
+<td>帧可追溯、身份唯一、世界变换有效，观测经授权入口提交</td>
+</tr>
+<tr>
+<td>JawPick</td>
+<td>pre_grasp(1200) → open(600) → approach(1200) → close(800) → contact(400) → lift(1200) → verify(2600)</td>
+<td>张开到位才接近，闭合后确认接触才抬升</td>
+</tr>
+<tr>
+<td>VacuumPick</td>
+<td>pre_grasp(1200) → approach(1200) → on(800) → pressure(600) → lift(1200) → verify(3000)</td>
+<td>启动后 enabled 为真且压力 STABLE 才抬升</td>
+</tr>
+<tr>
+<td>JawPlace</td>
+<td>transfer(2000) → lower(1200) → open(800) → retreat(1200) → verify(2800)</td>
+<td>释放前持续检查持物，到达放置点才张开，确认张开到位才撤离</td>
+</tr>
+<tr>
+<td>VacuumPlace</td>
+<td>transfer(2000) → lower(1200) → off(800) → retreat(1200) → verify(2800)</td>
+<td>释放前同上，关闭且压力 RELEASED 才撤离</td>
+</tr>
+</tbody>
+</table>
+<p>运动阶段由 move 完成，要求 reached 与实际位姿反馈。contact、pressure 检查上一回执。verify 展开为采集、识别、转换、提交、窗口求值，保留原阶段总预算。submit_verify 使用本轮转换结果。失败默认 stop。接触后或释放结果不明时向 M4 报告影响未知，不能回到选工具阶段。运动使 Holding 证据失效时暂停推进并补证，不能沿用旧值。进入释放阶段前最后检查 Holding，释放动作开始后改验脱离，避免正常释放触发维持条件失败。</p>
+<h3 id="43">4.3 参数来源与加载检查</h3>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>参数构造</th>
+<th>解析期可判定范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>capture</td>
+<td>format 固定 rgbd</td>
+<td>格式、只读副作用、资源与标定</td>
+</tr>
+<tr>
+<td>observe</td>
+<td>frame 引用本轮 capture 输出，object_id 来自 o，predicates 来自证据映射</td>
+<td>输出字段 Frame 类型、区域覆盖、算法输入契约与来源权限，实际帧留到执行期</td>
+</tr>
+<tr>
+<td>move</td>
+<td>target 来自对应阶段的 TCP 目标，speed_m_s、tcp_id 来自组合档案</td>
+<td>同一实例分别校验全部阶段位姿、速度及限制</td>
+</tr>
+<tr>
+<td>open、close</td>
+<td>target_opening_m 来自档案开度和观测宽度</td>
+<td>检查开闭两端有效范围、接触宽度及预张开余量</td>
+</tr>
+<tr>
+<td>on、off</td>
+<td>profile_id 来自同一吸盘的配套配置</td>
+<td>两操作均支持所选配置</td>
+</tr>
+</tbody>
+</table>
+<p>加载按解析、单项验证、交叉引用、建索引、一次性发布执行。拒绝重复 JSON 键、未知字段、空 ID、缺少角色、错版技能、未知约束、非法阶段顺序、引用未来输出、缺少验证、抓放不匹配、循环引用、无界重试和超时溢出。必需约束由模板给出最低集合，配置不可删除。空 applicable 表示无额外条件。失败报告 file、path、code、reason，保留原快照。合法策略在当前身体上缺实例只影响运行时选择。</p>
+<h2 id="5">5. 联合解析算法</h2>
+<h3 id="51">5.1 端口与执行顺序</h3>
+<pre><code class="language-text">SkillPort.by_effect(pattern)            → ordered SkillMatch[]
+StrategyPort.for_skill(id, version)     → ordered StrategySpec[]
+StrategyResolver.probe(step, context)   → Result&lt;StrategyReport&gt;
+StrategyResolver.bind(step, context)    → Result&lt;Decision&gt;
+StrategyResolver.revalidate(bound, ctx) → Result&lt;RecheckReport&gt;
+</code></pre>
+<p>输入非法、快照不一致和内部错误走 Result 错误通道。合法请求无解时仍返回完整报告。Decision 包含报告与可选 BoundStep。probe 和 bind 共用一次解析函数，bind 不接受外部提供的胜者或可篡改的报告。</p>
+<ol>
+<li>校验输入，展开隐式变量，计算技能 pre、hold。保留每项的真值、原因、依赖和缺项。即使证据不足也检查结构性缺失，保证 D 的缺能力可解释。</li>
+<li>按策略 ID 和角色名排序，查注册表的同名能力、支持版本、实例健康、服务依赖、限制和资源。缺角色时生成带空位的拒绝记录，不静默删除策略。</li>
+<li>对静态参数完整的阶段调用 CapabilityResolver.probe，按 InstanceHandle 求各阶段可用实例交集。若参数依赖所选链，先枚举结构候选，再按组合构造参数复核。单能力成本、preferred 和默认胜者不参与联合排序。</li>
+<li>对未来帧等延迟输入，用注册表条目、assess 和能力定义检查角色与类型，将未取得的输出登记为 DeferredInput(producer, field, type, consumer)。已知参数仍需逐项检查。缺失的当前世界事实不得标记为延迟输入。M4 取得实值后须以 required 指定原句柄，完整校验后方可派发。</li>
+<li>按角色稳定顺序深度优先枚举，尽早执行已具备输入的联合约束。抓取还须枚举配套释放组合。失败分支记录已选前缀、首个失败约束和未检查项。可独立检查的原因一并保留。</li>
+<li>汇总占用、硬约束、缺项和成本，按 §6 决策。仅合格且搜索完整时构造提案。</li>
+</ol>
+<p>默认每请求最多展开 4096 个非根节点，含释放预检，每尝试追加一个角色实例计一次。下一个节点超限即返回 SEARCH_LIMIT，标记 incomplete，禁止使用部分最优结果。无可配对项的结构诊断不计节点。测试固定预算和遍历顺序，不依赖机器运行速度。</p>
+<h3 id="52">5.2 不可放宽的组合条件</h3>
+<table>
+<thead>
+<tr>
+<th>检查</th>
+<th>通过标准</th>
+<th>失败或未知</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>contract</td>
+<td>名称和 major 一致，minor 满足最低兼容版本，输入和副作用符合契约</td>
+<td>NO_CAPABILITY、VERSION_MISMATCH、INVALID_ARGUMENT</td>
+</tr>
+<tr>
+<td>health</td>
+<td>实例、所依赖设备和服务可用，状态未过期</td>
+<td>UNAVAILABLE 或 HEALTH_UNKNOWN</td>
+</tr>
+<tr>
+<td>same_chain</td>
+<td>运动设备与工具沿身体拓扑连接，开闭或吸放映射到同一设备和控制端点，使用同一标定 TCP</td>
+<td>CHAIN_MISMATCH、TOOL_MISMATCH、TCP_MISSING</td>
+</tr>
+<tr>
+<td>frame_compatible</td>
+<td>capture 与 observe 格式、时标、内外参相容，动态变换仍有效</td>
+<td>FRAME_MISMATCH 或 TRANSFORM_UNKNOWN</td>
+</tr>
+<tr>
+<td>evidence_coverage</td>
+<td>所有要求的证据均有已注册来源，工具反馈与工具别名一致，视觉覆盖源与目标的必要区域</td>
+<td>EVIDENCE_UNSUPPORTED 或暂时缺证</td>
+</tr>
+<tr>
+<td>suitability</td>
+<td>JawPick 要求 Graspable 真，VacuumPick 要求 Suctionable 真</td>
+<td>UNSUITABLE 或缺少对应属性</td>
+</tr>
+<tr>
+<td>limits</td>
+<td>质量、夹持宽度、开闭目标、速度、吸附配置逐项符合限制</td>
+<td>OUT_OF_RANGE、LIMIT_MISSING 或缺观测</td>
+</tr>
+<tr>
+<td>geometry</td>
+<td>源、目标和中间 TCP 点均可达，放置区允许使用</td>
+<td>UNREACHABLE、PLACEMENT_DENIED 或缺变换</td>
+</tr>
+<tr>
+<td>release_path</td>
+<td>存在同链、同工具、同 TCP、可验证的配套放置组合</td>
+<td>NO_RELEASE_PATH 并附嵌套原因</td>
+</tr>
+<tr>
+<td>continuity</td>
+<td>与当前持物记录及绑定身份相符</td>
+<td>CARRY_MISMATCH、CARRY_UNCERTAIN</td>
+</tr>
+<tr>
+<td>resources</td>
+<td>当前步骤声明可同时满足，无异主冲突</td>
+<td>RESOURCE_BUSY 或 RESOURCE_UNKNOWN</td>
+</tr>
+</tbody>
+</table>
+<p>净载荷按 kg 计算。允许上限为 min(arm_net_kg，move 有效额定载荷，抓持操作有效额定载荷，档案工具额定载荷，combined_kg)。有额外设备限制只可进一步收紧。仅抓持操作提供工具载荷时，释放操作沿用该工具证明。上限含等号，不加容差。夹爪宽度取档案与有效 opening_m 的交集，吸盘不读取 Width。质量、宽度来自世界事实，冲突或到期为未知。报告记录操作数、单位、来源和限制项。</p>
+<p>仿真几何采用固定姿态与直线段。将源物体位姿合成抓取偏移，目标区使用配置放置位姿，按工具标定换算 TCP，再统一到臂基座坐标。预抓、抬升、撤离沿世界 +Z 偏移。检查各端点落在闭合工作空间盒与臂可达球的交集，凸域内的直线段随之满足该简化模型。不据此推断真机逆解、碰撞安全或轨迹可执行性。</p>
+<h3 id="53">5.3 抓取前检查放置路径</h3>
+<p>为每个抓取组合生成只读 ReleaseCheck，携带 o、目标区、运动句柄、工具设备、TCP 和标定。精确引用对应 Place 策略，枚举释放与观测角色。JawPick 的预张开与 JawPlace 的释放使用同一个 open 句柄。VacuumPick 的 on 与 VacuumPlace 的 off 必须控制同一吸盘。逐一校验可达性、限制、区域许可、证据覆盖和资源声明可构造性。</p>
+<p>此时只豁免未来才成立的 Holding 与 HELD 上下文，记录为待执行时证明的前提。不得更改当前 CarryFree、创建持物记录或验证假想 post。未来独有资源的当前占用只作提示，不提前申请。保留至少一个合格释放见证及其依赖。若全部见证被拒则淘汰抓取组合，仅缺可补证据则保留未知。预检成功不保证将来仍然可用。</p>
+<h2 id="6">6. 决策、绑定和失效</h2>
+<h3 id="61">6.1 状态归并与排序</h3>
+<p>每个检查项记录 PASS、FAIL、UNKNOWN 或 NOT_EVALUATED。未执行的检查不可当作通过。确认占用与永久不兼容分别记录。按下表从上往下确定单个组合的状态。</p>
+<table>
+<thead>
+<tr>
+<th>条件</th>
+<th>组合状态</th>
+<th>调用方处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>任一确定硬失败</td>
+<td>REJECTED</td>
+<td>保留原因，不参加成本排序</td>
+</tr>
+<tr>
+<td>无硬失败，至少一个所需事实、健康或资源状态未知</td>
+<td>NEED_OBSERVATION</td>
+<td>返回缺失键、来源、过期点与刷新对象</td>
+</tr>
+<tr>
+<td>其余检查通过，仅当前资源冲突</td>
+<td>WAIT_RESOURCE</td>
+<td>返回资源及冲突模式，不排队</td>
+</tr>
+<tr>
+<td>全部通过</td>
+<td>ELIGIBLE</td>
+<td>参与排序</td>
+</tr>
+</tbody>
+</table>
+<p>请求汇总优先级为存在 ELIGIBLE 则 SELECTED，否则依次取 WAIT_RESOURCE、NEED_OBSERVATION、NO_COMPATIBLE_BINDING。候选同时缺证和被占用时先补证。所有候选失败时，若每条策略都缺必需角色，主因取 NO_CAPABILITY。否则只从具备所需角色的策略中选主因。优先顺序为版本、健康、链与标定、技能条件、适配性、数值范围、可达性、释放路径、其他。类内按策略、角色、原因码排序。保留全部次因。例如 A 对光滑板同时不适合夹持且过宽，主因为 UNSUITABLE，缺吸盘的另一路不覆盖此结论。</p>
+<p>合格项按当前策略 cost 升序、strategy_id 字典序、按角色名排列的 InstanceKey 元组升序排序。同一当前绑定有多个释放见证时按释放策略 cost、ID 和角色元组选第一个。使用固定区分大小写的字节序和注册表键顺序。抓取成本不累加放置成本。输出排名与首个决胜字段。成本不能抵消任何失败或未知。</p>
+<h3 id="62">6.2 资源与持物连续性</h3>
+<p>合并所选当前角色的实际资源声明，以资源 ID 去重并排序，Exclusive 强于 Read。顺序阶段重复使用同一资源只声明一次。读与读可共享，任一独占则冲突。保留集合只包括原臂和工具的独占项，工作空间及相机按步骤申请。无法区分臂和工作空间的记录须补齐映射后才能绑定。M3 只计算 acquire、reuse、retain 集合，不获取或转移锁。</p>
+<table>
+<thead>
+<tr>
+<th>CarryView</th>
+<th>PickUp</th>
+<th>PlaceObject</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>无或 CLEARED</td>
+<td>仍需 CarryFree 真</td>
+<td>拒绝 CARRY_REQUIRED，即使 Holding 真</td>
+</tr>
+<tr>
+<td>HELD</td>
+<td>拒绝已有持物</td>
+<td>任务、对象、作用域、原句柄、TCP、标定、租约与 Holding 全匹配才允许</td>
+</tr>
+<tr>
+<td>PENDING、RELEASING、UNCERTAIN 或记录过期</td>
+<td>禁止新抓取</td>
+<td>禁止普通放置，交由 M4 处置</td>
+</tr>
+</tbody>
+</table>
+<p>仅原上下文明确保留且所有权和租约仍有效的项可复用，同任务 ID 本身不足以豁免冲突。PlaceObject 按原工具约束求值 Holding，并复查原运动、抓持与释放实例。失联返回 REQUIRED_BINDING_LOST。不得通过排除旧句柄重新择优。M4 在接触前创建 PENDING，验证抓取后转 HELD，释放前转 RELEASING，确认脱离与资源可用后转 CLEARED。影响不明转 UNCERTAIN，取消不清除记录。</p>
+<h3 id="63-boundstep">6.3 BoundStep 与复查</h3>
+<table>
+<thead>
+<tr>
+<th>数据组</th>
+<th>固化内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>身份</td>
+<td>原请求、会话、身体、epoch、配置、技能与策略 ID 和版本、目录及档案 revision</td>
+</tr>
+<tr>
+<td>角色</td>
+<td>每个角色的 InstanceHandle、实际契约版本、设备节点、TCP、标定、阶段参数及 DeferredInput</td>
+</tr>
+<tr>
+<td>条件</td>
+<td>pre、hold、适用性解释、所读 FactKey 与版本、最早到期点、区域及变换依赖</td>
+</tr>
+<tr>
+<td>可行性</td>
+<td>载荷与开度计算、几何检查、证据通道、释放见证、资源集合、持物引用</td>
+</tr>
+<tr>
+<td>时效</td>
+<td>生成时间、valid_before、注册表结构和状态版本、资源视图版本、检查报告关联 ID</td>
+</tr>
+</tbody>
+</table>
+<p>合并所选组合及释放见证的依赖，包括直接读取的 pose、Mass、Width、变换与证明依据。相同键出现不一致版本时拒绝构造。valid_before 取请求截止、所有有时限事实、能力评估、占用视图及相关租约到期的最小值。使用半开区间，now 等于边界即失效。技能执行超时从 M4 实际进入技能另计，不能延长绑定有效期。</p>
+<p>复查先比对会话、时钟、作用域、目录、档案和持物身份，再按 V0.0.5 依赖版本检查事实。无关事实变化不拒绝原提案。复核原句柄的存在、健康、限制和联合约束，重新核对释放见证与资源。注册表状态或占用版本变化时重新检查相关项，不能仅凭全局版本判失败。返回 VALID、EXPIRED、SCOPE_CHANGED、DEPENDENCY_CHANGED、REQUIRED_BINDING_LOST、WAIT_RESOURCE 等及差异列表。复查只验证原方案，不能延寿或替换角色。</p>
+<p>M4 申请当前步骤全部资源后须带上本次授权的租约再复查，并经过安全门。首个动作前失效可释放未使用资源后重新解析。开始动作后只检查相应阶段的条件、持物与安全约束，避免把动作主动改变的 pre 当作持续条件。</p>
+<h2 id="7">7. 诊断与可复现验收</h2>
+<h3 id="71">7.1 检查器输出</h3>
+<p>建议新增 StrategyInspector。输入为身体配置、Provider 配置、世界配置、技能与策略目录、绑定档案和步骤夹具。支持单请求与矩阵两种模式，按请求输出一行 UTF-8 JSONL。配置或请求非法返回非零退出码。矩阵中预期的拒绝属于正常结果，断言不符、搜索未完成或产生副作用均使验收失败。</p>
+<p>StrategyReport 包含请求标识、时间、作用域和版本、技能条件解释、各策略的角色候选、组合或裁剪前缀、检查结果、缺项、资源冲突、释放见证、排名、主因、节点计数及选中索引。引用单能力诊断时以角色和候选键关联。按稳定键输出数组。以下为 C 与 box 的报告投影，省略实例与证据明细。</p>
+<pre><code class="language-json">{
+  &quot;request_id&quot;: &quot;q1&quot;, &quot;status&quot;: &quot;SELECTED&quot;, &quot;incomplete&quot;: false,
+  &quot;combinations&quot;: [
+    {&quot;strategy&quot;: &quot;JawPick&quot;, &quot;release&quot;: &quot;JawPlace&quot;, &quot;cost&quot;: 10,
+     &quot;limit_kg&quot;: 1.0, &quot;status&quot;: &quot;ELIGIBLE&quot;, &quot;rank&quot;: 1},
+    {&quot;strategy&quot;: &quot;VacuumPick&quot;, &quot;release&quot;: &quot;VacuumPlace&quot;, &quot;cost&quot;: 15,
+     &quot;limit_kg&quot;: 1.3, &quot;status&quot;: &quot;ELIGIBLE&quot;, &quot;rank&quot;: 2}
+  ],
+  &quot;selected_index&quot;: 0, &quot;deciding_field&quot;: &quot;cost&quot;
+}
+</code></pre>
+<h3 id="72">7.2 夹具装配</h3>
+<ol>
+<li>从 <a href="RobotMind-scenarios.json">原始场景</a> 读取身体和物体条目。A 至 D 分别加载 <a href="V0.0.1/">身体目录</a> 的 robot_a 至 robot_d 与 <a href="../configs/providers.json">Provider 配置</a>。工具别名 jaw、cup 映射实际设备 gripper_main、vacuum_main。按实际身体裁剪世界工具清单。</li>
+<li>基于 <a href="../configs/world.json">世界配置</a> 为每格单独激活对象。仿真传感器提交 ready、identity、pose、support(source)、occupied 与现有工具的 engaged 等输入。kg、width_m、jaw、cup 经过观测变为 Mass、Width、Graspable、Suctionable。不得把夹具属性作为解析器的备用数据源。</li>
+<li>补充仿真几何。世界与基座参考轴对齐，以米计，源点 (0.30,0,0.10)，交付点 (0.50,0,0.10)，上方偏移 0.10，工具偏移取零，姿态单位四元数。工作空间盒取 [0,0.7] × [−0.3,0.3] × [0,0.4]，臂可达半径 0.8。速度 0.1 m/s，开爪 0.10 m，闭合目标 0.02 m，吸盘使用同一已登记的仿真配置。两处均可见。目标区 delivery 对应 delivery_pad。</li>
+<li>按夹具取净载荷 2 kg，夹爪额定 1.2 kg、组合 1 kg，吸盘额定 1.5 kg、组合 1.3 kg。初始无占用，世界与能力在同一虚拟时刻有效。先冻结输入，再向解析器提交 PickUp 和释放意图。</li>
+<li>断言端独立读取 expected。成功格另启独立持物夹具，以原绑定构造 HELD、资源视图和两轮有效随动观测，再请求正式 PlaceObject。不得把 PickUp 提案视作抓取成功。失败格断言无提案且主因一致。</li>
+</ol>
+<h3 id="73">7.3 主矩阵</h3>
+<p>表中 jaw 表示 JawPick + JawPlace，cup 表示 VacuumPick + VacuumPlace。拒绝格比较 NO_COMPATIBLE_BINDING 下的主因。</p>
+<table>
+<thead>
+<tr>
+<th>身体</th>
+<th>bottle</th>
+<th>plate</th>
+<th>box</th>
+<th>heavy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>jaw</td>
+<td>UNSUITABLE</td>
+<td>jaw</td>
+<td>OUT_OF_RANGE</td>
+</tr>
+<tr>
+<td>B</td>
+<td>UNSUITABLE</td>
+<td>cup</td>
+<td>cup</td>
+<td>OUT_OF_RANGE</td>
+</tr>
+<tr>
+<td>C</td>
+<td>jaw</td>
+<td>cup</td>
+<td>jaw</td>
+<td>OUT_OF_RANGE</td>
+</tr>
+<tr>
+<td>D</td>
+<td>NO_CAPABILITY</td>
+<td>NO_CAPABILITY</td>
+<td>NO_CAPABILITY</td>
+<td>NO_CAPABILITY</td>
+</tr>
+</tbody>
+</table>
+<p>共 7 个成功格、9 个拒绝格。C 与 box 必须同时报告两个合格方案。D 独立提交 LocateObject 应选 VisualLocate，不要求 CarryFree。所有格均断言命令、租约申请、解析期间观测写入和持物变更计数为零。</p>
+<h3 id="74">7.4 专项测试</h3>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>输入或变更</th>
+<th>必须观察到的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S01</td>
+<td>重复键、未声明变量、矛盾效果、未经 post 证明的效果</td>
+<td>分别拒绝，字段路径准确，旧目录仍可用</td>
+</tr>
+<tr>
+<td>S02</td>
+<td>错版技能、错误角色、未来帧引用、缺验证、无界循环</td>
+<td>加载失败，不发布半成品</td>
+</tr>
+<tr>
+<td>S03</td>
+<td>查询正负 Holding、Located，交换技能加载顺序</td>
+<td>结果与参数位置稳定，极性不混淆</td>
+</tr>
+<tr>
+<td>S04</td>
+<td>参数类型错误、对象错配、漏目的区、截止相等</td>
+<td>输入错误，无候选提案</td>
+</tr>
+<tr>
+<td>S05</td>
+<td>D 缺位姿但身份 ID 唯一，另注入帧格式不匹配</td>
+<td>前者可选定位，后者拒绝，无伪造帧</td>
+</tr>
+<tr>
+<td>S06</td>
+<td>同名不同 major、minor 不足，多个可兼容实例</td>
+<td>逐项报告差异，兼容实例仍入选</td>
+</tr>
+<tr>
+<td>S07</td>
+<td>首选开闭属于不同夹爪，次选可以配对，再移除次选</td>
+<td>先选完整组合，再拒绝，不能拼接</td>
+</tr>
+<tr>
+<td>S08</td>
+<td>错运动链、错 TCP、过期动态变换、缺组合上限</td>
+<td>分别报告结构失败、缺证或限制缺失</td>
+</tr>
+<tr>
+<td>S09</td>
+<td>A 质量 1.000 与 1.001 kg，宽度在两端及越界</td>
+<td>端点通过，越界拒绝，成本不起作用</td>
+</tr>
+<tr>
+<td>S10</td>
+<td>B 缺 Width，A 缺 Width，C 两种方法均缺 Mass</td>
+<td>B 不受影响，后两者要求补证</td>
+</tr>
+<tr>
+<td>S11</td>
+<td>适配性冲突、位姿到期、支撑明确为假</td>
+<td>前两者未知，后者拒绝，缺事实不推定为假</td>
+</tr>
+<tr>
+<td>S12</td>
+<td>源可达但目标不可达、禁止放置、缺 off、缺放置证据来源</td>
+<td>抓取无提案，报告释放检查失败位置</td>
+</tr>
+<tr>
+<td>S13</td>
+<td>空手但释放路径齐全，直接申请放置</td>
+<td>抓取预检可过，正式放置缺持物记录</td>
+</tr>
+<tr>
+<td>S14</td>
+<td>异主独占、共享读、缺资源记录、同一资源重复声明</td>
+<td>等待、可共享、未知、最强模式去重</td>
+</tr>
+<tr>
+<td>S15</td>
+<td>C 的夹爪忙而吸盘空闲，再让两者均忙</td>
+<td>先选吸盘，再返回 WAIT_RESOURCE</td>
+</tr>
+<tr>
+<td>S16</td>
+<td>相同成本、候选插入顺序反转、预算不足</td>
+<td>稳定决胜，超限无提案</td>
+</tr>
+<tr>
+<td>S17</td>
+<td>无关事实更新、依赖事实换版本、now 等于 valid_before</td>
+<td>分别有效、依赖失效、过期</td>
+</tr>
+<tr>
+<td>S18</td>
+<td>切换 epoch、跨会话、档案替换、旧实例下线</td>
+<td>原提案失效，禁止隐式改绑</td>
+</tr>
+<tr>
+<td>S19</td>
+<td>C 在首次动作前夹爪失效，随后显式重新 bind</td>
+<td>首先复查失败，新请求可选吸盘</td>
+</tr>
+<tr>
+<td>S20</td>
+<td>原夹爪已持物后失联、任务不符、租约到期、UNCERTAIN</td>
+<td>均无替代方案，不更改上下文或释放资源</td>
+</tr>
+<tr>
+<td>S21</td>
+<td>同输入重复 probe 与 bind，比较快照、事件和资源计数</td>
+<td>胜者和原因一致，零副作用</td>
+</tr>
+<tr>
+<td>S22</td>
+<td>新增同契约虚拟夹爪，打乱目录和注册顺序</td>
+<td>技能无改动，新实例可参与联合选择，回放一致</td>
+</tr>
+</tbody>
+</table>
+<p>对应总体架构 T02–T06、T12、T14–T16、T19、T23 的解析部分。涉及实际动作、锁、故障恢复、规划与任务结果的断言留给 M4 至 M6，不以本版报告替代。</p>
+<h2 id="8">8. 实施顺序与退出条件</h2>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>建议新增位置</th>
+<th>完成标志</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>include/robotmind/domain、ports，src/skill，src/adapters/json</td>
+<td>技能目录与效果查询可独立测试</td>
+</tr>
+<tr>
+<td>2</td>
+<td>src/strategy，configs/skills.json、strategies.json、binding-profiles.json</td>
+<td>五个策略编译成功，模板、参数和档案可静态校验</td>
+</tr>
+<tr>
+<td>3</td>
+<td>src/strategy 下的角色枚举、联合检查、释放预检与排序</td>
+<td>单能力诊断可追溯，16 格主矩阵一致</td>
+</tr>
+<tr>
+<td>4</td>
+<td>绑定与复查、examples/strategy_inspector</td>
+<td>角色固定、过期、持物连续性与 JSONL 回放可验证</td>
+</tr>
+<tr>
+<td>5</td>
+<td>tests/StrategyTests.cpp、tests/strategyAcceptance.cmake，CMake 与 README</td>
+<td>注册 CTest，记录命令、配置版本与回放路径</td>
+</tr>
+</tbody>
+</table>
+<p><strong>退出条件</strong>　同一程序和同一份技能、策略目录通过 16 格主矩阵、7 个配套放置夹具及 S01–S22。Debug 与 Release 保持既有回归通过。同一输入回放两遍，归一化会话标识后比较策略、角色、原因、成本、排名和副作用计数。依赖检查确认解析模块不引入派发、设备写入、模拟真值和 expected 数据。验收记录区分设计预期与实际运行结果。</p></main></body></html>

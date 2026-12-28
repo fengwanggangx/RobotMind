@@ -1,0 +1,54 @@
+{
+  "object": "bottle",
+  "items": [
+    {
+      "channel": "identity",
+      "value": true
+    },
+    {
+      "channel": "pose",
+      "value": [
+        0.5,
+        0,
+        0.1
+      ]
+    },
+    {
+      "channel": "engaged",
+      "id": "jaw",
+      "value": true
+    },
+    {
+      "channel": "engaged",
+      "id": "cup",
+      "value": false
+    },
+    {
+      "channel": "occupied",
+      "value": true
+    },
+    {
+      "channel": "support",
+      "id": "delivery_pad",
+      "value": false
+    },
+    {
+      "channel": "mass",
+      "value": 0.55,
+      "unit": "kg"
+    },
+    {
+      "channel": "width",
+      "value": 0.065,
+      "unit": "m"
+    },
+    {
+      "channel": "graspable",
+      "value": true
+    },
+    {
+      "channel": "suctionable",
+      "value": false
+    }
+  ]
+}

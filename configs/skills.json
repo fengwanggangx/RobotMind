@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "skills": [
+    {
+      "id": "LocateObject",
+      "version": 1,
+      "parameters": {
+        "r": "Body",
+        "o": "Object"
+      },
+      "pre": [],
+      "hold": [
+        {
+          "pred": "Ready",
+          "args": [
+            {
+              "var": "r"
+            }
+          ]
+        }
+      ],
+      "expected_effects": [
+        {
+          "pred": "Located",
+          "args": [
+            {
+              "var": "o"
+            }
+          ]
+        }
+      ],
+      "post": [
+        {
+          "pred": "Located",
+          "args": [
+            {
+              "var": "o"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        "object_tracking",
+        "calibrated_pose"
+      ],
+      "timeout_ms": 3000
+    },
+    {
+      "id": "PickUp",
+      "version": 1,
+      "parameters": {
+        "r": "Body",
+        "o": "Object",
+        "s": "Surface"
+      },
+      "pre": [
+        {
+          "pred": "Located",
+          "args": [
+            {
+              "var": "o"
+            }
+          ]
+        },
+        {
+          "pred": "SupportedBy",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "s"
+            }
+          ]
+        },
+        {
+          "pred": "CarryFree",
+          "args": [
+            {
+              "var": "r"
+            }
+          ]
+        }
+      ],
+      "hold": [
+        {
+          "pred": "Ready",
+          "args": [
+            {
+              "var": "r"
+            }
+          ]
+        },
+        {
+          "pred": "IdentityConsistent",
+          "args": [
+            {
+              "var": "o"
+            }
+          ]
+        }
+      ],
+      "expected_effects": [
+        {
+          "pred": "Holding",
+          "args": [
+            {
+              "var": "r"
+            },
+            {
+              "var": "o"
+            }
+          ]
+        },
+        {
+          "not": {
+            "pred": "SupportedBy",
+            "args": [
+              {
+                "var": "o"
+              },
+              {
+                "var": "s"
+              }
+            ]
+          }
+        },
+        {
+          "not": {
+            "pred": "CarryFree",
+            "args": [
+              {
+                "var": "r"
+              }
+            ]
+          }
+        }
+      ],
+      "post": [
+        {
+          "pred": "Holding",
+          "args": [
+            {
+              "var": "r"
+            },
+            {
+              "var": "o"
+            }
+          ]
+        },
+        {
+          "not": {
+            "pred": "SupportedBy",
+            "args": [
+              {
+                "var": "o"
+              },
+              {
+                "var": "s"
+              }
+            ]
+          }
+        },
+        {
+          "not": {
+            "pred": "CarryFree",
+            "args": [
+              {
+                "var": "r"
+              }
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "tool_feedback",
+        "object_tracking",
+        "support_observation",
+        "occupancy"
+      ],
+      "timeout_ms": 8000
+    },
+    {
+      "id": "PlaceObject",
+      "version": 1,
+      "parameters": {
+        "r": "Body",
+        "o": "Object",
+        "z": "Zone"
+      },
+      "pre": [
+        {
+          "pred": "Holding",
+          "args": [
+            {
+              "var": "r"
+            },
+            {
+              "var": "o"
+            }
+          ]
+        },
+        {
+          "pred": "PlacementAllowed",
+          "args": [
+            {
+              "var": "z"
+            }
+          ]
+        }
+      ],
+      "hold": [
+        {
+          "pred": "Ready",
+          "args": [
+            {
+              "var": "r"
+            }
+          ]
+        },
+        {
+          "pred": "PlacementAllowed",
+          "args": [
+            {
+              "var": "z"
+            }
+          ]
+        }
+      ],
+      "expected_effects": [
+        {
+          "pred": "At",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "pred": "SupportedBy",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "pred": "Stable",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "not": {
+            "pred": "Holding",
+            "args": [
+              {
+                "var": "r"
+              },
+              {
+                "var": "o"
+              }
+            ]
+          }
+        },
+        {
+          "pred": "CarryFree",
+          "args": [
+            {
+              "var": "r"
+            }
+          ]
+        }
+      ],
+      "post": [
+        {
+          "pred": "At",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "pred": "SupportedBy",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "pred": "Stable",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "not": {
+            "pred": "Holding",
+            "args": [
+              {
+                "var": "r"
+              },
+              {
+                "var": "o"
+              }
+            ]
+          }
+        },
+        {
+          "pred": "CarryFree",
+          "args": [
+            {
+              "var": "r"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        "tool_feedback",
+        "object_tracking",
+        "support_observation",
+        "occupancy",
+        "stability"
+      ],
+      "timeout_ms": 8000
+    }
+  ]
+}

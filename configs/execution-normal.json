@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "scenario_id": "carry-box",
+  "body": "robot_c",
+  "object": "box",
+  "task_id": "t1",
+  "deadline_ms": 30000,
+  "steps": [
+    {"step_id":"s1","skill":"PickUp","source":"source","destination":"delivery"},
+    {"step_id":"s2","skill":"PlaceObject","zone":"delivery"}
+  ],
+  "faults": []
+}

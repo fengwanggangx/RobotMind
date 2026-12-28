@@ -1,0 +1,150 @@
+{
+  "goal": {
+    "parameters": {
+      "r": "Body",
+      "o": "Object",
+      "z": "Zone"
+    },
+    "condition": {
+      "all": [
+        {
+          "pred": "At",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "pred": "SupportedBy",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "pred": "Stable",
+          "args": [
+            {
+              "var": "o"
+            },
+            {
+              "var": "z"
+            }
+          ]
+        },
+        {
+          "not": {
+            "pred": "Holding",
+            "args": [
+              {
+                "var": "r"
+              },
+              {
+                "var": "o"
+              }
+            ]
+          }
+        },
+        {
+          "pred": "CarryFree",
+          "args": [
+            {
+              "var": "r"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "at": 900,
+      "op": "sample",
+      "source": "sensor",
+      "seq": 19,
+      "frame": 19
+    },
+    {
+      "at": 950,
+      "op": "release",
+      "tool": "jaw"
+    },
+    {
+      "at": 990,
+      "op": "capture",
+      "source": "sensor",
+      "seq": 20,
+      "frame": 20
+    },
+    {
+      "at": 1000,
+      "op": "fence",
+      "deadline": 1800
+    },
+    {
+      "at": 1010,
+      "op": "deliver",
+      "expect_error": "BEFORE_FENCE"
+    },
+    {
+      "at": 1050,
+      "op": "change",
+      "items": [
+        {
+          "channel": "engaged",
+          "id": "jaw",
+          "value": false
+        },
+        {
+          "channel": "occupied",
+          "value": false
+        },
+        {
+          "channel": "support",
+          "id": "delivery_pad",
+          "value": true
+        }
+      ]
+    },
+    {
+      "at": 1050,
+      "op": "sample",
+      "source": "sensor",
+      "seq": 21,
+      "frame": 21
+    },
+    {
+      "at": 1250,
+      "op": "change",
+      "items": [
+        {
+          "channel": "pose",
+          "value": [
+            0.505,
+            0,
+            0.1
+          ]
+        }
+      ]
+    },
+    {
+      "at": 1250,
+      "op": "sample",
+      "source": "sensor",
+      "seq": 22,
+      "frame": 22
+    },
+    {
+      "at": 1650,
+      "op": "query"
+    }
+  ]
+}

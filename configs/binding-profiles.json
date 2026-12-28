@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "calibration": 1,
+  "frame": "table",
+  "base_m": [0, 0, 0],
+  "camera": "camera_front",
+  "format": "rgbd",
+  "input_format": "rgbd",
+  "source": "sensor",
+  "coverage": [
+    "source",
+    "delivery"
+  ],
+  "min_m": [
+    0,
+    -0.3,
+    0
+  ],
+  "max_m": [
+    0.7,
+    0.3,
+    0.4
+  ],
+  "reach_m": 0.8,
+  "height_m": 0.1,
+  "speed_m_s": 0.1,
+  "open_m": 0.1,
+  "close_m": 0.02,
+  "targets": {
+    "delivery": [
+      0.5,
+      0,
+      0.1
+    ]
+  },
+  "bodies": {
+    "robot_a": [
+      {
+        "tool": "jaw",
+        "device": "gripper_main",
+        "arm": "arm_main",
+        "tcp_id": "jaw_tcp",
+        "arm_net_kg": 2,
+        "rated_kg": 1.2,
+        "combined_kg": 1,
+        "offset_m": [
+          0,
+          0,
+          0
+        ],
+        "profile_id": "standard"
+      }
+    ],
+    "robot_b": [
+      {
+        "tool": "cup",
+        "device": "vacuum_main",
+        "arm": "arm_main",
+        "tcp_id": "cup_tcp",
+        "arm_net_kg": 2,
+        "rated_kg": 1.5,
+        "combined_kg": 1.3,
+        "offset_m": [
+          0,
+          0,
+          0
+        ],
+        "profile_id": "standard"
+      }
+    ],
+    "robot_c": [
+      {
+        "tool": "jaw",
+        "device": "gripper_main",
+        "arm": "arm_main",
+        "tcp_id": "jaw_tcp",
+        "arm_net_kg": 2,
+        "rated_kg": 1.2,
+        "combined_kg": 1,
+        "offset_m": [
+          0,
+          0,
+          0
+        ],
+        "profile_id": "standard"
+      },
+      {
+        "tool": "cup",
+        "device": "vacuum_main",
+        "arm": "arm_main",
+        "tcp_id": "cup_tcp",
+        "arm_net_kg": 2,
+        "rated_kg": 1.5,
+        "combined_kg": 1.3,
+        "offset_m": [
+          0,
+          0,
+          0
+        ],
+        "profile_id": "standard"
+      }
+    ],
+    "robot_d": []
+  }
+}

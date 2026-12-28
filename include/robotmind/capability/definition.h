@@ -91,6 +91,7 @@ namespace robotmind
 		std::string m_name;
 		PropertyValue m_value;
 		std::string m_unit;
+		bool operator==(const Argument&) const = default;
 	};
 
 	class CapabilityDefinition

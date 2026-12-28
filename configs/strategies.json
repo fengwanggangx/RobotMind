@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "strategies": [
+    {
+      "id": "VisualLocate",
+      "version": 1,
+      "skill_id": "LocateObject",
+      "skill_version": 1,
+      "cost": 1,
+      "roles": {
+        "capture": {
+          "name": "camera.capture",
+          "major": 1,
+          "minor": 0
+        },
+        "observe": {
+          "name": "scene.observe",
+          "major": 1,
+          "minor": 0
+        }
+      },
+      "constraints": [
+        "frame_compatible",
+        "evidence_coverage"
+      ],
+      "applicable": [],
+      "retain": [],
+      "stages": [
+        {
+          "id": "capture",
+          "template": "capture",
+          "role": "capture",
+          "timeout_ms": 500,
+          "failure": "stop"
+        },
+        {
+          "id": "observe",
+          "template": "observe",
+          "role": "observe",
+          "frame_from": "capture.frame",
+          "timeout_ms": 800,
+          "failure": "stop"
+        },
+        {
+          "id": "to_world",
+          "template": "to_world",
+          "timeout_ms": 400,
+          "failure": "stop"
+        },
+        {
+          "id": "submit_verify",
+          "template": "submit_verify",
+          "timeout_ms": 1300,
+          "failure": "observe_only"
+        }
+      ]
+    },
+    {
+      "id": "JawPick",
+      "version": 1,
+      "skill_id": "PickUp",
+      "skill_version": 1,
+      "cost": 10,
+      "roles": {
+        "capture": {
+          "name": "camera.capture",
+          "major": 1,
+          "minor": 0
+        },
+        "observe": {
+          "name": "scene.observe",
+          "major": 1,
+          "minor": 0
+        },
+        "move": {
+          "name": "arm.move",
+          "major": 1,
+          "minor": 0
+        },
+        "open": {
+          "name": "jaw.open",
+          "major": 1,
+          "minor": 0
+        },
+        "close": {
+          "name": "jaw.close",
+          "major": 1,
+          "minor": 0
+        }
+      },
+      "constraints": [
+        "frame_compatible",
+        "evidence_coverage",
+        "same_chain",
+        "limits",
+        "geometry",
+        "release_path"
+      ],
+      "applicable": [
+        {
+          "pred": "Graspable",
+          "args": [
+            {
+              "var": "o"
+            }
+          ]
+        }
+      ],
+      "retain": [
+        "move",
+        "close"
+      ],
+      "release_strategy": {
+        "id": "JawPlace",
+        "version": 1
+      },
+      "stages": [
+        {
+          "id": "pre_grasp",
+          "template": "pre_grasp",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "open",
+          "template": "open",
+          "role": "open",
+          "timeout_ms": 600,
+          "failure": "stop"
+        },
+        {
+          "id": "approach",
+          "template": "approach",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "close",
+          "template": "close",
+          "role": "close",
+          "timeout_ms": 800,
+          "failure": "stop"
+        },
+        {
+          "id": "contact",
+          "template": "contact",
+          "timeout_ms": 400,
+          "failure": "stop"
+        },
+        {
+          "id": "lift",
+          "template": "lift",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "verify",
+          "template": "verify",
+          "timeout_ms": 2600,
+          "failure": "observe_only"
+        }
+      ]
+    },
+    {
+      "id": "VacuumPick",
+      "version": 1,
+      "skill_id": "PickUp",
+      "skill_version": 1,
+      "cost": 15,
+      "roles": {
+        "capture": {
+          "name": "camera.capture",
+          "major": 1,
+          "minor": 0
+        },
+        "observe": {
+          "name": "scene.observe",
+          "major": 1,
+          "minor": 0
+        },
+        "move": {
+          "name": "arm.move",
+          "major": 1,
+          "minor": 0
+        },
+        "on": {
+          "name": "vacuum.on",
+          "major": 1,
+          "minor": 0
+        }
+      },
+      "constraints": [
+        "frame_compatible",
+        "evidence_coverage",
+        "same_chain",
+        "limits",
+        "geometry",
+        "release_path"
+      ],
+      "applicable": [
+        {
+          "pred": "Suctionable",
+          "args": [
+            {
+              "var": "o"
+            }
+          ]
+        }
+      ],
+      "retain": [
+        "move",
+        "on"
+      ],
+      "release_strategy": {
+        "id": "VacuumPlace",
+        "version": 1
+      },
+      "stages": [
+        {
+          "id": "pre_grasp",
+          "template": "pre_grasp",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "approach",
+          "template": "approach",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "on",
+          "template": "on",
+          "role": "on",
+          "timeout_ms": 800,
+          "failure": "stop"
+        },
+        {
+          "id": "pressure",
+          "template": "pressure",
+          "timeout_ms": 600,
+          "failure": "stop"
+        },
+        {
+          "id": "lift",
+          "template": "lift",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "verify",
+          "template": "verify",
+          "timeout_ms": 3000,
+          "failure": "observe_only"
+        }
+      ]
+    },
+    {
+      "id": "JawPlace",
+      "version": 1,
+      "skill_id": "PlaceObject",
+      "skill_version": 1,
+      "cost": 10,
+      "roles": {
+        "capture": {
+          "name": "camera.capture",
+          "major": 1,
+          "minor": 0
+        },
+        "observe": {
+          "name": "scene.observe",
+          "major": 1,
+          "minor": 0
+        },
+        "move": {
+          "name": "arm.move",
+          "major": 1,
+          "minor": 0
+        },
+        "open": {
+          "name": "jaw.open",
+          "major": 1,
+          "minor": 0
+        }
+      },
+      "constraints": [
+        "frame_compatible",
+        "evidence_coverage",
+        "same_chain",
+        "limits",
+        "geometry",
+        "continuity"
+      ],
+      "applicable": [],
+      "retain": [],
+      "stages": [
+        {
+          "id": "transfer",
+          "template": "transfer",
+          "role": "move",
+          "timeout_ms": 2000,
+          "failure": "stop"
+        },
+        {
+          "id": "lower",
+          "template": "lower",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "open",
+          "template": "open",
+          "role": "open",
+          "timeout_ms": 800,
+          "failure": "stop"
+        },
+        {
+          "id": "retreat",
+          "template": "retreat",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "verify",
+          "template": "verify",
+          "timeout_ms": 2800,
+          "failure": "observe_only"
+        }
+      ]
+    },
+    {
+      "id": "VacuumPlace",
+      "version": 1,
+      "skill_id": "PlaceObject",
+      "skill_version": 1,
+      "cost": 15,
+      "roles": {
+        "capture": {
+          "name": "camera.capture",
+          "major": 1,
+          "minor": 0
+        },
+        "observe": {
+          "name": "scene.observe",
+          "major": 1,
+          "minor": 0
+        },
+        "move": {
+          "name": "arm.move",
+          "major": 1,
+          "minor": 0
+        },
+        "off": {
+          "name": "vacuum.off",
+          "major": 1,
+          "minor": 0
+        }
+      },
+      "constraints": [
+        "frame_compatible",
+        "evidence_coverage",
+        "same_chain",
+        "limits",
+        "geometry",
+        "continuity"
+      ],
+      "applicable": [],
+      "retain": [],
+      "stages": [
+        {
+          "id": "transfer",
+          "template": "transfer",
+          "role": "move",
+          "timeout_ms": 2000,
+          "failure": "stop"
+        },
+        {
+          "id": "lower",
+          "template": "lower",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "off",
+          "template": "off",
+          "role": "off",
+          "timeout_ms": 800,
+          "failure": "stop"
+        },
+        {
+          "id": "retreat",
+          "template": "retreat",
+          "role": "move",
+          "timeout_ms": 1200,
+          "failure": "stop"
+        },
+        {
+          "id": "verify",
+          "template": "verify",
+          "timeout_ms": 2800,
+          "failure": "observe_only"
+        }
+      ]
+    }
+  ]
+}

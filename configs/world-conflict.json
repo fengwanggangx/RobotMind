@@ -1,0 +1,52 @@
+{
+  "goal": {
+    "parameters": {
+      "o": "Object"
+    },
+    "condition": {
+      "cmp": "le",
+      "left": {
+        "attr": "Mass",
+        "args": [
+          {
+            "var": "o"
+          }
+        ]
+      },
+      "right": {
+        "value": 0.8,
+        "unit": "kg"
+      }
+    }
+  },
+  "events": [
+    {
+      "at": 0,
+      "op": "sample",
+      "source": "sensor",
+      "seq": 1
+    },
+    {
+      "at": 1,
+      "op": "change",
+      "items": [
+        {
+          "channel": "mass",
+          "unit": "kg",
+          "value": 1.3
+        }
+      ]
+    },
+    {
+      "at": 2,
+      "op": "sample",
+      "source": "scale",
+      "seq": 1,
+      "ttl": 300
+    },
+    {
+      "at": 302,
+      "op": "query"
+    }
+  ]
+}

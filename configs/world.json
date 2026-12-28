@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "world_config_revision": 1,
+  "world_frame": "table",
+  "object": "bottle",
+  "surfaces": [
+    "source",
+    "delivery_pad"
+  ],
+  "tools": [
+    "jaw",
+    "cup"
+  ],
+  "zones": [
+    {
+      "id": "delivery",
+      "frame_id": "table",
+      "min_xyz_m": [
+        0.4,
+        -0.2,
+        0
+      ],
+      "max_xyz_m": [
+        0.8,
+        0.2,
+        0.4
+      ],
+      "support_surface": "delivery_pad",
+      "placement_allowed": true
+    }
+  ],
+  "rules": {
+    "stable_min_ms": 200,
+    "stable_max_m": 0.005,
+    "holding_relative_max_m": 0.002,
+    "max_pair_gap_ms": 400
+  },
+  "sources": [
+    {
+      "id": "sensor",
+      "authority": "primary",
+      "max_ttl_ms": 600,
+      "channels": [
+        "identity",
+        "pose",
+        "support",
+        "engaged",
+        "occupied",
+        "toolPose",
+        "mass",
+        "width",
+        "graspable",
+        "suctionable"
+      ]
+    },
+    {
+      "id": "scale",
+      "authority": "primary",
+      "max_ttl_ms": 600,
+      "channels": [
+        "mass"
+      ]
+    },
+    {
+      "id": "body",
+      "authority": "primary",
+      "max_ttl_ms": 600,
+      "channels": [
+        "ready"
+      ]
+    }
+  ]
+}
