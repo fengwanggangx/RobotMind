@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "max_depth": 8,
+  "max_nodes": 128,
+  "max_replans": 2,
+  "nodes_per_slice": 8,
+  "max_session_tasks": 1024
+}

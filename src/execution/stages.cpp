@@ -51,6 +51,21 @@ namespace robotmind::execution
 		}
 	}
 
+	void Runtime::waitResource(uint64_t revision)
+	{
+		SkillBudget& budget = obligation();
+		budget.m_wait = std::min({ budget.m_wait, budget.m_end, after(m_now, m_cfg.m_wait) });
+		m_wait_end = budget.m_wait;
+		if (m_wait_end <= m_now)
+		{
+			fail("RESOURCE_BUSY");
+			return;
+		}
+		m_due = std::min(m_wait_end, after(m_now, m_cfg.m_refresh));
+		m_phase = "WAIT_RESOURCE";
+		m_version = revision;
+	}
+
 	void Runtime::bind()
 	{
 		if (0 != m_wait_end && m_now >= m_wait_end)
@@ -85,24 +100,25 @@ namespace robotmind::execution
 		{
 			if ("WAIT_RESOURCE" == report.m_status)
 			{
-				if (0 == m_wait_end)
-				{
-					m_wait_end = std::min(m_end, after(m_now, m_cfg.m_wait));
-				}
-				m_due = std::min(m_wait_end, after(m_now, m_cfg.m_refresh));
-				m_phase = "WAIT_RESOURCE";
-				m_version = ctx.m_resources.m_revision;
+				waitResource(ctx.m_resources.m_revision);
 				return;
 			}
 			if ("NEED_OBSERVATION" == report.m_status)
 			{
-				if (m_aux || m_extra > m_cfg.m_extra)
+				if (m_aux || samples(request().m_task) > m_cfg.m_extra)
 				{
 					fail("MISSING_EVIDENCE");
 					return;
 				}
-				++m_extra;
 				m_aux = true;
+				SkillBudget& budget = obligation();
+				budget.m_end = std::min({ budget.m_end, m_end, after(m_now, skill().m_timeout) });
+				m_stage_end = budget.m_end;
+				if (m_stage_end <= m_now)
+				{
+					fail("DEADLINE_EXCEEDED");
+					return;
+				}
 				m_phase = "BINDING";
 				return;
 			}
@@ -121,13 +137,7 @@ namespace robotmind::execution
 				fail(lease.error().m_code);
 				return;
 			}
-			if (0 == m_wait_end)
-			{
-				m_wait_end = std::min(m_end, after(m_now, m_cfg.m_wait));
-			}
-			m_phase = "WAIT_RESOURCE";
-			m_version = ctx.m_resources.m_revision;
-			m_due = std::min(m_wait_end, after(m_now, m_cfg.m_refresh));
+			waitResource(ctx.m_resources.m_revision);
 			return;
 		}
 		m_step = std::move(lease).value();
@@ -162,10 +172,6 @@ namespace robotmind::execution
 		m_index = 0;
 		m_phase = "STAGING";
 		m_wait_end = 0;
-		if (!m_aux)
-		{
-			m_extra = 0;
-		}
 	}
 
 	void Runtime::transfer()
@@ -181,7 +187,7 @@ namespace robotmind::execution
 	{
 		const Stage& spec = method().m_stages.at(m_index);
 		m_stage = spec.m_id;
-		m_stage_end = std::min(m_end, after(m_now, spec.m_timeout));
+		m_stage_end = std::min(obligation().m_end, after(m_now, spec.m_timeout));
 		audit("STAGE", { { "deadline", std::to_string(m_stage_end) }, { "failure", spec.m_failure } });
 		if (!spec.m_role.empty())
 		{
@@ -240,7 +246,7 @@ namespace robotmind::execution
 	{
 		m_phase = "OBSERVING";
 		m_read = "capture";
-		m_extra = 0;
+
 		m_due = after(m_now, 5);
 	}
 
@@ -321,23 +327,24 @@ namespace robotmind::execution
 		}
 		if (!passed)
 		{
-			if (m_extra >= m_cfg.m_extra)
+			uint64_t used = stageBudget().m_samples;
+			if (used > m_cfg.m_extra)
 			{
 				fail("MISSING_EVIDENCE");
 				return;
 			}
-			++m_extra;
-			audit("SUPPLEMENT", { { "count", std::to_string(m_extra) } });
+
+			audit("SUPPLEMENT", { { "count", std::to_string(used) } });
 			m_due = after(m_now, m_cfg.m_refresh);
 			m_read = "capture";
 			m_phase = "OBSERVING";
 			return;
 		}
-		m_extra = 0;
+
 		if ("RETRY" == m_resume)
 		{
-			m_resume.clear();
 			dispatch(method().m_stages.at(m_index).m_role);
+			m_resume.clear();
 			return;
 		}
 		++m_index;

@@ -58,7 +58,7 @@
 </ul>
 </div>
 </nav><main><h1 id="robotmind-v008">RobotMind V0.0.8｜任务规划与重规划系统</h1>
-<p><strong>详细设计 · M5 任务规划 · C++20 单进程仿真 · 待实现</strong></p>
+<p><strong>详细设计 · M5 任务规划 · C++20 单进程仿真</strong> · <a href="RobotMind-V0.0.8-acceptance.md">仿真验收记录</a></p>
 <p><a href="RobotMind-V1.0.html">总体架构 §4、§6–13</a> · <a href="RobotMind-V0.0.5.html">世界与证据</a> · <a href="RobotMind-V0.0.6.html">技能与策略</a> · <a href="RobotMind-V0.0.7.html">执行与处置</a> · <a href="RobotMind-V0.0.7-acceptance.md">M4 验收基线</a> · <a href="RobotMind-scenarios.json">场景夹具</a></p>
 <p><strong>目标</strong>　调用者提交“把指定物体送到交付区”，无需指定技能或工具。系统能解释哪些目标已经成立、下一步为何必要、哪些条件仍待验证，以及失败后能否继续。只有当前观测证明完整目标成立、控制链确认安全结束，任务才成功。</p>
 <p><strong>贯穿场景</strong>　身体 C 搬运两用盒。位姿缺失时先定位。若定位发现盒子已在交付区，优先补齐稳定证据，避免再抓一次。若盒子在源面，按当前条件选择抓放方法。若抓取后原工具失联，任务进入受控处置，不能把一条新计划当成解决持物风险的手段。</p>

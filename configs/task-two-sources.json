@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "source": "operator_console",
+  "goal": {
+    "kind": "deliver",
+    "parameters": {"object": "box", "zone": "delivery"}
+  },
+  "limits": {
+    "source_surfaces": ["source", "alternate"],
+    "destination_zones": ["delivery"],
+    "allow_motion": true
+  },
+  "timeout_ms": 30000
+}

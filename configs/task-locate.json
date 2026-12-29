@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "source": "operator_console",
+  "goal": {"kind": "locate", "parameters": {"object": "bottle"}},
+  "limits": {"allow_motion": false},
+  "timeout_ms": 5000
+}

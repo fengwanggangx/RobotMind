@@ -17,6 +17,7 @@ namespace robotmind::demo
 	class Station final : public Ports
 	{
 		Fixture& m_fixture;
+		bool m_alternate{};
 		SimWorld m_scene;
 		std::unique_ptr<ObservationPort> m_body;
 		Pose m_pose;
@@ -41,6 +42,7 @@ namespace robotmind::demo
 		Events poll(uint64_t now) override;
 		uint64_t wake() const override;
 		Authority authority() const override;
+		bool assign(const Authority& grant) override;
 		bool renewAllowed() const override;
 		void refresh(uint64_t now, bool held) override;
 		bool submit(const ObservationBatch& batch, uint64_t now) override;
@@ -60,6 +62,7 @@ namespace robotmind::demo
 		bool m_disable_refresh{}, m_no_ack{}, m_no_renew{}, m_lose_before{};
 
 		Station(Fixture& fixture, const Config& cfg);
+		void relocate(const std::string& surface, uint64_t now);
 		void inject(uint64_t at, Events&& events);
 	};
 

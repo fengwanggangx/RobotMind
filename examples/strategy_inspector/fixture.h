@@ -37,7 +37,7 @@ namespace robotmind::fixture
 		std::string m_body{ "c" }, m_object{ "box" };
 		std::optional<double> m_mass{ 0.4 }, m_width{ 0.08 };
 		bool m_jaw{ true }, m_cup{ true }, m_pose{ true }, m_supported{ true }, m_allowed{ true };
-		bool m_reverse{}, m_extra{}, m_split{}, m_no_off{};
+		bool m_reverse{}, m_extra{}, m_split{}, m_no_off{}, m_two_sources{};
 	};
 
 	struct Fixture
@@ -141,6 +141,11 @@ namespace robotmind::fixture
 			m_config.m_object = scenario.m_object;
 			m_config.m_zones.at("delivery").m_allowed = scenario.m_allowed;
 			m_config.m_tools.clear();
+			if (scenario.m_two_sources)
+			{
+				m_config.m_surfaces.insert("alternate");
+				m_profile.m_coverage.insert("alternate");
+			}
 			for (const auto& [key, c] : m_profile.m_chains)
 			{
 				m_config.m_tools.insert(c.m_tool);

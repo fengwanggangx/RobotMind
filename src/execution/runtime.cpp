@@ -16,6 +16,46 @@ namespace robotmind::execution
 		audit("SESSION", { { "config", std::to_string(cfg.m_revision) }, { "catalog", std::to_string(m_catalog->m_strategies_revision) }, { "profile", std::to_string(profile.m_revision) }, { "world", std::to_string(ports.snapshot(0).m_revision) } });
 	}
 
+	bool Runtime::assign(const Authority& grant)
+	{
+		return nullptr == m_active && !m_latched && !m_shutdown && !m_carry.has_value() && m_ports.assign(grant);
+	}
+
+	bool Runtime::resolved() const
+	{
+		return !m_blocked && !stopping();
+	}
+
+	bool Runtime::stopping() const
+	{
+		return "STOPPING" == m_phase || "REVIEWING" == m_phase;
+	}
+
+	uint64_t Runtime::wake() const
+	{
+		return next();
+	}
+
+	ResolutionContext Runtime::capture()
+	{
+		return context();
+	}
+
+	const Config& Runtime::config() const
+	{
+		return m_cfg;
+	}
+
+	Authority Runtime::authority() const
+	{
+		return m_ports.authority();
+	}
+
+	const _TyNames& Runtime::isolated() const
+	{
+		return m_resources.isolated();
+	}
+
 	bool Runtime::busy() const
 	{
 		return nullptr != m_active && !m_blocked;
@@ -94,6 +134,49 @@ namespace robotmind::execution
 		m_log.push_back(std::move(row));
 	}
 
+	Runtime::SkillBudget& Runtime::obligation()
+	{
+		return m_tasks.at(request().m_task).m_skills[m_aux ? "LocateObject" : request().m_skill];
+	}
+
+	std::string Runtime::stageKey() const
+	{
+		if (m_aux || "LocateObject" == request().m_skill)
+		{
+			return "locate";
+		}
+		if ("close" == m_stage || "on" == m_stage)
+		{
+			return "engage";
+		}
+		if ("open" == m_stage || "off" == m_stage)
+		{
+			return "PlaceObject" == request().m_skill ? "release" : "prepare";
+		}
+		return m_stage;
+	}
+
+	Runtime::StageBudget& Runtime::stageBudget()
+	{
+		return obligation().m_stages[stageKey()];
+	}
+
+	uint64_t Runtime::samples(const std::string& task) const
+	{
+		const auto mIter = m_tasks.find(task);
+		if (m_tasks.end() == mIter)
+		{
+			return 0;
+		}
+		const auto skillIter = mIter->second.m_skills.find("LocateObject");
+		if (mIter->second.m_skills.end() == skillIter)
+		{
+			return 0;
+		}
+		const auto stageIter = skillIter->second.m_stages.find("locate");
+		return skillIter->second.m_stages.end() == stageIter ? 0 : stageIter->second.m_samples;
+	}
+
 	Result<Unit> Runtime::submit(const Request& req)
 	{
 		Request normalized = req;
@@ -130,17 +213,32 @@ namespace robotmind::execution
 		{
 			return Error("DEADLINE_EXCEEDED", "Invalid task deadline");
 		}
-		m_task_end = m_tasks.try_emplace(step.m_task, std::min(step.m_deadline, after(m_now, m_cfg.m_task))).first->second;
+		TaskBudget& task = m_tasks.try_emplace(step.m_task, std::min(step.m_deadline, after(m_now, m_cfg.m_task)), m_auth.m_object).first->second;
+		if (task.m_object != m_auth.m_object)
+		{
+			return Error("PERMISSION_DENIED", "Task object changed");
+		}
+		m_task_end = task.m_end;
 		if (m_task_end <= m_now)
 		{
 			return Error("DEADLINE_EXCEEDED", "Task expired");
 		}
+		SkillBudget& budget = task.m_skills[step.m_skill];
+		if (budget.m_started)
+		{
+			return Error("RETRY_EXHAUSTED", "Physical prefix cannot be replayed");
+		}
+		budget.m_end = std::min({ budget.m_end, m_task_end, step.m_deadline, after(m_now, m_catalog->m_skills.at(step.m_skill).m_timeout) });
+		if (budget.m_end <= m_now)
+		{
+			return Error("DEADLINE_EXCEEDED", "Skill expired");
+		}
 		m_active = &m_history.try_emplace(key, Entry{ std::move(normalized), {} }).first->second;
 		m_started = m_now;
-		m_end = std::min({ m_task_end, request().m_deadline, after(m_now, skill().m_timeout) });
+		m_end = budget.m_end;
 		m_stage_end = m_end;
 		m_due = m_now;
-		m_wait_end = 0;
+		m_wait_end = UINT64_MAX == budget.m_wait ? 0 : budget.m_wait;
 		m_stage.clear();
 		m_root.clear();
 		m_read.clear();
@@ -152,8 +250,7 @@ namespace robotmind::execution
 		m_aux = false;
 		m_contact = false;
 		m_canceled = false;
-		m_extra = 0;
-		m_retries = 0;
+
 		m_index = 0;
 		m_phase = "BINDING";
 		m_active->m_result.m_state = "RECEIVED";

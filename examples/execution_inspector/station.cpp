@@ -31,11 +31,26 @@ namespace robotmind::demo
 		require(submit(initial, 0), "initial");
 	}
 
+	void Station::relocate(const std::string& surface, uint64_t now)
+	{
+		require(m_attached.empty() && container::with(m_fixture.m_config.m_surfaces, surface), "surface");
+		m_source = "source" == surface;
+		m_pad = "delivery_pad" == surface;
+		m_alternate = "alternate" == surface;
+		m_pose.m_xyz[0] = m_pad ? 0.5 : m_alternate ? 0.25
+		                                            : 0.31;
+		require(submit(sample(now), now), "relocate");
+	}
+
 	ObservationBatch Station::sample(uint64_t at)
 	{
 		m_scene.apply({ { "identity" }, m_identity });
 		m_scene.apply({ { "pose" }, m_pose });
 		m_scene.apply({ { "support", "source" }, m_source });
+		if (m_fixture.m_case.m_two_sources)
+		{
+			m_scene.apply({ { "support", "alternate" }, m_alternate });
+		}
 		m_scene.apply({ { "support", "delivery_pad" }, m_pad });
 		m_scene.apply({ { "occupied" }, !m_attached.empty() });
 		for (const auto& tool : m_fixture.m_config.m_tools)
@@ -137,6 +152,16 @@ namespace robotmind::demo
 	VerificationReport Station::verify(const VerificationWindow& window, const Condition& post, const _TyBindings& args, uint64_t now)
 	{
 		return checked(m_fixture.m_model.verify(window, post, args, now));
+	}
+
+	bool Station::assign(const Authority& grant)
+	{
+		if (grant.m_ref != m_authority.m_ref || grant.m_object != m_authority.m_object || grant.m_revision != m_authority.m_revision)
+		{
+			return false;
+		}
+		m_authority.m_task = grant.m_task;
+		return true;
 	}
 
 	Authority Station::authority() const
@@ -274,6 +299,7 @@ namespace robotmind::demo
 					}
 				}
 				m_source = has("supported");
+				m_alternate = false;
 			}
 			ev.m_output = { { "actual_pose", cmd.m_args.front().m_value, "" }, { "reached", { true }, "" } };
 		}

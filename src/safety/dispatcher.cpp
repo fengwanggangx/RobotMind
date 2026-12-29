@@ -281,6 +281,19 @@ namespace robotmind::execution
 		ResolutionFrame frame = m_ports.frame(m_now);
 		WorldSnapshot view = m_ports.snapshot(m_now);
 		std::string reason = gate(cmd, frame, view);
+		StageBudget& budget = stageBudget();
+		bool capture = "capture" == role;
+		if (reason.empty())
+		{
+			if (capture && budget.m_samples > m_cfg.m_extra)
+			{
+				reason = "MISSING_EVIDENCE";
+			}
+			else if (!read && (budget.m_attempts > m_cfg.m_retries || (0 != budget.m_attempts && "RETRY" != m_resume)))
+			{
+				reason = "RETRY_EXHAUSTED";
+			}
+		}
 		std::string decision = reason.empty() ? "ALLOW" : m_keep.has_value() ? "STOP"
 		                                                                     : "DENY";
 		audit("GATE", { { "decision", decision }, { "reason", reason }, { "role", role }, { "instance", endpoint(id.m_endpoint) }, { "lease", receipt(*m_step) }, { "carry", m_keep.has_value() ? receipt(*m_keep) : "" }, { "world", std::to_string(view.m_revision) } }, m_next_id);
@@ -288,6 +301,15 @@ namespace robotmind::execution
 		{
 			fail(reason);
 			return;
+		}
+		// Reserve before invalidation. A local rejection never reached the device.
+		if (capture)
+		{
+			++budget.m_samples;
+		}
+		else if (!read)
+		{
+			++budget.m_attempts;
 		}
 		Ticket& ticket = m_commands.try_emplace(m_next_id, Ticket{ std::move(cmd) }).first->second;
 		const Command& issued = ticket.m_cmd;
@@ -304,6 +326,14 @@ namespace robotmind::execution
 		Result<Unit> started = m_ports.start(issued);
 		if (!started.ok())
 		{
+			if (capture)
+			{
+				--budget.m_samples;
+			}
+			else if (!read)
+			{
+				--budget.m_attempts;
+			}
 			ticket.m_closed = true;
 			audit("LOCAL_REJECT", { { "code", started.error().m_code } }, m_next_id);
 			if (m_pending.has_value())
@@ -313,11 +343,15 @@ namespace robotmind::execution
 			fail(started.error().m_code);
 			return;
 		}
+		if (!read)
+		{
+			obligation().m_started = true;
+		}
 		m_inflight = m_next_id;
 		m_sent = true;
 		m_due = UINT64_MAX;
 		m_active->m_result.m_state = "DISPATCHED";
-		audit("START", { { "operation", issued.m_operation.m_name }, { "provider", endpoint(id.m_endpoint) }, { "version", std::to_string(issued.m_operation.m_major) + "." + std::to_string(issued.m_operation.m_minor) }, { "deadline", std::to_string(issued.m_deadline) }, { "tcp", row.m_tcp } }, m_inflight);
+		audit("START", { { "obligation", m_aux ? "LocateObject" : request().m_skill }, { "phase", stageKey() }, { "attempts", std::to_string(budget.m_attempts) }, { "samples", std::to_string(budget.m_samples) }, { "operation", issued.m_operation.m_name }, { "provider", endpoint(id.m_endpoint) }, { "version", std::to_string(issued.m_operation.m_major) + "." + std::to_string(issued.m_operation.m_minor) }, { "deadline", std::to_string(issued.m_deadline) }, { "tcp", row.m_tcp } }, m_inflight);
 	}
 
 	void Runtime::consume(const Reply& ev)
@@ -363,12 +397,12 @@ namespace robotmind::execution
 			ticket.m_closed = true;
 			m_inflight = 0;
 			openWindow();
-			if (m_retries >= m_cfg.m_retries)
+			if (stageBudget().m_attempts > m_cfg.m_retries)
 			{
 				fail("RETRY_EXHAUSTED");
 				return;
 			}
-			++m_retries;
+
 			++m_active->m_result.m_attempt;
 			audit("RETRY");
 			m_resume = "RETRY";

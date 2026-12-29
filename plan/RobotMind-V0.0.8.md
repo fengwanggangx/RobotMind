@@ -1,6 +1,6 @@
 # RobotMind V0.0.8｜任务规划与重规划系统
 
-**详细设计 · M5 任务规划 · C++20 单进程仿真 · 待实现**
+**详细设计 · M5 任务规划 · C++20 单进程仿真** · [仿真验收记录](RobotMind-V0.0.8-acceptance.md)
 
 [总体架构 §4、§6–13](RobotMind-V1.0.md) · [世界与证据](RobotMind-V0.0.5.md) · [技能与策略](RobotMind-V0.0.6.md) · [执行与处置](RobotMind-V0.0.7.md) · [M4 验收基线](RobotMind-V0.0.7-acceptance.md) · [场景夹具](RobotMind-scenarios.json)
 

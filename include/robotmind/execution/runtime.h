@@ -1,5 +1,6 @@
 #pragma once
 #include <robotmind/execution/resources.h>
+#include <unordered_map>
 
 namespace robotmind::execution
 {
@@ -117,6 +118,7 @@ namespace robotmind::execution
 	class Ports
 	{
 		friend class Runtime;
+		virtual bool assign(const Authority& grant) = 0;
 		virtual Result<Unit> start(const Command& cmd) = 0;
 		virtual void close(uint64_t now) = 0;
 		virtual void cancel(const Identity& id) = 0;
@@ -153,13 +155,30 @@ namespace robotmind::execution
 			std::optional<Reply> m_last;
 			bool m_closed{};
 		};
+		struct StageBudget
+		{
+			uint64_t m_attempts{}, m_samples{};
+		};
+		struct SkillBudget
+		{
+			uint64_t m_end{ UINT64_MAX }, m_wait{ UINT64_MAX };
+			bool m_started{};
+			std::unordered_map<std::string, StageBudget> m_stages;
+		};
+		struct TaskBudget
+		{
+			uint64_t m_end;
+			std::string m_object;
+			std::unordered_map<std::string, SkillBudget> m_skills;
+		};
+
 		Ports& m_ports;
 		ResourceManager& m_resources;
 		Config m_cfg;
 		BindingProfile m_profile;
 		std::shared_ptr<const CatalogSnapshot> m_catalog;
 		std::map<_TyKey, Entry> m_history;
-		std::map<std::string, uint64_t> m_tasks;
+		std::unordered_map<std::string, TaskBudget> m_tasks;
 		std::map<uint64_t, Ticket> m_commands;
 		std::vector<Record> m_log;
 		Entry* m_active{};
@@ -173,9 +192,12 @@ namespace robotmind::execution
 		Authority m_auth;
 		std::string m_stage, m_phase, m_control, m_root, m_read, m_resume;
 		_TyNames m_targets, m_missing;
-		uint64_t m_now{}, m_due{}, m_task_end{}, m_end{}, m_stage_end{}, m_wait_end{}, m_refresh{}, m_renew{}, m_started{}, m_next_id{}, m_inflight{}, m_image_id{}, m_stop_id{}, m_stop_end{}, m_stop_at{}, m_extra{}, m_retries{}, m_version{};
+		uint64_t m_now{}, m_due{}, m_task_end{}, m_end{}, m_stage_end{}, m_wait_end{}, m_refresh{}, m_renew{}, m_started{}, m_next_id{}, m_inflight{}, m_image_id{}, m_stop_id{}, m_stop_end{}, m_stop_at{}, m_version{};
 		size_t m_index{};
 		bool m_latched{}, m_shutdown{}, m_canceled{}, m_sent{}, m_aux{}, m_blocked{}, m_contact{}, m_closed{};
+		SkillBudget& obligation();
+		StageBudget& stageBudget();
+		std::string stageKey() const;
 		void advance();
 		void bind();
 		void recheck();
@@ -189,6 +211,7 @@ namespace robotmind::execution
 		void renew();
 		void openWindow();
 		void consume(const Reply& ev);
+		void waitResource(uint64_t revision);
 		void accept(const StopAck& ev);
 		void fail(const std::string& code);
 		void halt(const std::string& code);
@@ -212,6 +235,14 @@ namespace robotmind::execution
 		Runtime& operator=(const Runtime& arg) = delete;
 		Runtime(Ports& ports, ResourceManager& resources, const Config& cfg, const BindingProfile& profile, std::shared_ptr<const CatalogSnapshot> catalog);
 		bool busy() const;
+		bool stopping() const;
+		bool resolved() const;
+		bool assign(const Authority& grant);
+		uint64_t wake() const;
+		ResolutionContext capture();
+		const Config& config() const;
+		Authority authority() const;
+		const _TyNames& isolated() const;
 		bool closed() const;
 		bool canSwitch() const;
 		bool latched() const;
@@ -220,6 +251,7 @@ namespace robotmind::execution
 		const _TyNames& missing() const;
 		const std::vector<Record>& log() const;
 		const std::optional<CarryView>& carry() const;
+		uint64_t samples(const std::string& task) const;
 		const StepResult* get(const std::string& task, const std::string& step) const;
 
 		void tick(uint64_t until);

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "scenario_id": "source-changed",
+  "body": "robot_c",
+  "fixture": "two_sources",
+  "request_file": "configs/task-two-sources.json",
+  "idempotency_key": "source-change-1",
+  "events": [
+    {
+      "on": "PLAN_PUBLISHED",
+      "occurrence": 1,
+      "kind": "move_object_and_resample",
+      "surface": "alternate"
+    }
+  ]
+}
