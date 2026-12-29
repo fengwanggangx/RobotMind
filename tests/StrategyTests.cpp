@@ -9,6 +9,7 @@ namespace
 	void check(bool valid, std::source_location at = std::source_location::current())
 	{
 		require(valid, "line " + std::to_string(at.line()));
+		std::cout << "PASS S line " << at.line() << "\n";
 	}
 
 	std::string replaceField(std::string value, const std::string& from, const std::string& to)

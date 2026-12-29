@@ -172,13 +172,12 @@ namespace robotmind::strategy
 			}
 		}
 
-		StrategySpec strategySpec(const Value& v, const CatalogSnapshot& catalog, const std::string& params, const std::string& path)
+		StrategySpec strategySpec(const Method& method, const Value& v, const CatalogSnapshot& catalog, const std::string& params, const std::string& path)
 		{
-			fields(v, path, { "id", "version", "skill_id", "skill_version", "cost", "roles", "constraints", "applicable", "retain", "stages", "release_strategy" });
+			fields(v, path, { "id", "version", "skill_id", "skill_version", "cost", "roles", "constraints", "applicable", "retain", "stages", "release_strategy", "method_template" });
 			StrategySpec s;
 			s.m_id = text(v, "id", path);
-			require(container::with(methods, s.m_id), path + ".id");
-			const Method& method = methods.at(s.m_id);
+
 			s.m_version = positive(v, "version", path);
 			s.m_skill = text(v, "skill_id", path);
 			s.m_skill_version = positive(v, "skill_version", path);
@@ -211,7 +210,7 @@ namespace robotmind::strategy
 				const Value& release = field(v, "release_strategy", path);
 				fields(release, path + ".release_strategy", { "id", "version" });
 				s.m_release = text(release, "id", path);
-				require(method.m_release == s.m_release && 1 == integer(release, "version", path), path + ".release_strategy");
+				require(1 == integer(release, "version", path), path + ".release_strategy");
 			}
 			else
 			{
@@ -260,17 +259,28 @@ namespace robotmind::strategy
 			doc = parse(strategies);
 			fields(doc, "$", { "schema_version", "revision", "strategies" });
 			out.m_strategies_revision = revision(doc, "$");
+			std::map<std::string, std::string> templates;
+			_TyNames used;
 			for (const auto& v : array(doc, "strategies", "$").GetArray())
 			{
 				std::string path = "$.strategies[" + std::to_string(out.m_strategies.size()) + "]";
 				std::string id = text(v, "skill_id", path);
 				require(container::with(params, id), path + ".skill_id");
-				StrategySpec s = strategySpec(v, out, params.at(id), path);
+				std::string name = text(v, "id", path);
+				std::string layout = v.HasMember("method_template") ? text(v, "method_template", path) : name;
+				require(container::with(methods, layout) && (layout == name || !container::with(methods, name)), path + ".method_template");
+				StrategySpec s = strategySpec(methods.at(layout), v, out, params.at(id), path);
+				templates.emplace(name, layout);
+				used.insert(layout);
 				require(out.m_strategies.emplace(s.m_id, std::move(s)).second, path + ".id");
 			}
-			require(methods.size() == out.m_strategies.size(), "$.strategies");
+			require(methods.size() == used.size(), "$.strategies");
 			for (const auto& [id, s] : out.m_strategies)
 			{
+				if (!s.m_release.empty())
+				{
+					require(container::with(templates, s.m_release) && methods.at(templates.at(id)).m_release == templates.at(s.m_release), "$.strategies." + id + ".release_strategy");
+				}
 				out.m_methods[s.m_skill].push_back(id);
 			}
 			return out;

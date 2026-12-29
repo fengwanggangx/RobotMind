@@ -7,13 +7,13 @@ namespace robotmind::execution
 		return 0 != m_revision && 0 < m_task && m_task <= 30000 && 0 < m_wait && m_wait <= 2000 && m_refresh >= 200 && m_refresh <= 400 && m_refresh < m_ttl && m_ttl <= 1000 && m_refresh < m_verify && m_verify <= 1500 && 0 < m_stop && m_stop <= 1000 && 0 < m_renew && m_renew < m_lease && m_lease <= 30000 && m_extra <= 2 && m_retries <= 1;
 	}
 
-	Runtime::Runtime(Ports& ports, ResourceManager& resources, const Config& cfg, const BindingProfile& profile, std::shared_ptr<const CatalogSnapshot> catalog) : m_ports(ports), m_resources(resources), m_cfg(cfg), m_profile(profile), m_catalog(std::move(catalog)), m_refresh(cfg.m_refresh), m_renew(cfg.m_renew)
+	Runtime::Runtime(Ports& ports, ResourceManager& resources, const Config& cfg, const BindingProfile& profile, std::shared_ptr<const CatalogSnapshot> catalog, uint64_t now) : m_ports(ports), m_resources(resources), m_cfg(cfg), m_profile(profile), m_catalog(std::move(catalog)), m_now(now), m_refresh(now + cfg.m_refresh), m_renew(now + cfg.m_renew)
 	{
 		if (!cfg.valid() || nullptr == m_catalog || profile.m_scope != resources.view().m_scope)
 		{
 			throw Error("INVALID_CONFIG", "Invalid execution assembly");
 		}
-		audit("SESSION", { { "config", std::to_string(cfg.m_revision) }, { "catalog", std::to_string(m_catalog->m_strategies_revision) }, { "profile", std::to_string(profile.m_revision) }, { "world", std::to_string(ports.snapshot(0).m_revision) } });
+		audit("SESSION", { { "config", std::to_string(cfg.m_revision) }, { "catalog", std::to_string(m_catalog->m_strategies_revision) }, { "profile", std::to_string(profile.m_revision) }, { "world", std::to_string(ports.snapshot(now).m_revision) } });
 	}
 
 	bool Runtime::assign(const Authority& grant)

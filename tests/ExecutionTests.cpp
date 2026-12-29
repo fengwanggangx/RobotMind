@@ -10,6 +10,7 @@ namespace robotmind::demo
 			{
 				throw Error("ASSERTION", label);
 			}
+			std::cout << "PASS " << label << "\n";
 		}
 
 		void outcome(const StepResult& result, const std::string& state, const std::string& code = "")
@@ -215,7 +216,7 @@ namespace robotmind::demo
 			}
 			case 14: {
 				Run r(box);
-				r.m_station.m_lose_before = true;
+				r.m_station.m_disconnect_after_bind = &r.m_runtime.log();
 				outcome(r.pick(), "SUCCEEDED");
 				expect(0 == r.count("jaw.open") && 1 == r.count("vacuum.on") && 2 == r.events("BIND"), "rebind");
 				r.check();

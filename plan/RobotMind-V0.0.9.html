@@ -1,0 +1,949 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RobotMind V0.0.9｜仿真回归与版本冻结</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:#203446;font:16px/1.8 "Microsoft YaHei",sans-serif}nav{position:fixed;width:285px;top:0;bottom:0;overflow:auto;background:#102b3f;color:white;padding:28px 18px;font-size:14px}nav b{font: bold 23px Arial;color:#71e2cd}nav a{color:#edfafc}ul{padding-left:21px}nav ul{list-style:none;padding:0}nav li{margin:8px 0}nav li li{margin:2px 0 2px 16px;font-size:13px}nav li li a{color:#b8cfdb}main{margin-left:285px;padding:32px 5vw;max-width:1450px}h1{font-size:30px;line-height:1.45}h2{margin-top:50px;border-top:3px solid #14847d;padding-top:15px;color:#085d5b}h3{margin-top:32px}a{color:#04766f;text-decoration:none}a:hover{text-decoration:underline}table{width:100%;border-collapse:collapse;background:white;font-size:14px}td,th{border:1px solid #d5e1e6;text-align:left;vertical-align:top;padding:9px;overflow-wrap:anywhere}th{background:#163c52;color:white}tr:nth-child(even){background:#ecf3f6}pre{background:#102b3f;color:#e8f9ff;padding:20px;overflow:auto;border-radius:8px;font:14px/1.6 Consolas,monospace}li{margin:.4em 0}h2,h3{scroll-margin-top:15px}
+@media(max-width:950px){nav{position:static;width:100%;max-height:35vh}main{margin:0;padding:16px}table{display:block;overflow:auto}}
+@media print{nav{display:none}main{margin:0;padding:0}body,td,th,pre{color:black;background:white;font-size:10pt}pre{white-space:pre-wrap}tr,pre{break-inside:avoid}h2,h3{break-after:avoid}}
+ nav a{overflow-wrap:anywhere}td:first-child{min-width:4em}td{line-height:1.65}td{word-break:normal} nav a{display:block} @media print{h2,h3{break-after:avoid}} code{font-family:Consolas,monospace;overflow-wrap:anywhere}p code,li code,td code{background:#e2edef;padding:.08em .22em}nav a:focus-visible{outline:2px solid #71e2cd} @media print{thead{display:table-header-group} table{display:table} td,th{padding:5px}} </style><body><nav><b>RobotMind</b>　V0.0.9<div class="toc">
+<ul>
+<li><a href="#1">1. 范围与基线</a><ul>
+<li><a href="#11">1.1 本版交付</a></li>
+<li><a href="#12">1.2 现有能力与补齐点</a></li>
+</ul>
+</li>
+<li><a href="#2">2. 验收架构与责任</a><ul>
+<li><a href="#21">2.1 运行路径</a></li>
+<li><a href="#22">2.2 组件与代码落点</a></li>
+<li><a href="#23">2.3 用例清单与状态</a></li>
+</ul>
+</li>
+<li><a href="#3">3. 主矩阵与对照实验</a><ul>
+<li><a href="#31">3.1 固定输入</a></li>
+<li><a href="#32">3.2 每格判定</a></li>
+<li><a href="#33-c">3.3 身体 C 的对照组</a></li>
+</ul>
+</li>
+<li><a href="#4-t01t24">4. T01–T24 专项验收</a><ul>
+<li><a href="#41">4.1 装配、能力与事实</a></li>
+<li><a href="#42">4.2 动作证明与规划</a></li>
+<li><a href="#43">4.3 停止、隔离与接入</a></li>
+<li><a href="#44">4.4 跨阶段预算专项</a></li>
+</ul>
+</li>
+<li><a href="#5">5. 故障注入与受阻处置</a><ul>
+<li><a href="#51">5.1 注入协议</a></li>
+<li><a href="#52">5.2 时序与退出</a></li>
+<li><a href="#53-t16">5.3 T16 的完整证据链</a></li>
+</ul>
+</li>
+<li><a href="#6">6. 证据格式与确定性回放</a><ul>
+<li><a href="#61">6.1 原始事件和补充记录</a></li>
+<li><a href="#62">6.2 离线不变量</a></li>
+<li><a href="#63">6.3 回放与首差</a></li>
+</ul>
+</li>
+<li><a href="#7">7. 架构约束与扩展验证</a><ul>
+<li><a href="#71">7.1 依赖检查</a></li>
+<li><a href="#72">7.2 两个扩展实验</a></li>
+</ul>
+</li>
+<li><a href="#8">8. 构建、报告与冻结</a><ul>
+<li><a href="#81">8.1 可复现实验</a></li>
+<li><a href="#82">8.2 产物与可追溯性</a></li>
+<li><a href="#83">8.3 冻结对象与变更规则</a></li>
+<li><a href="#84">8.4 验收器自身的反例</a></li>
+</ul>
+</li>
+<li><a href="#9">9. 实施顺序与退出条件</a></li>
+</ul>
+</div>
+</nav><main><h1 id="robotmind-v009">RobotMind V0.0.9｜仿真回归与版本冻结</h1>
+<p><strong>详细设计 · M6 回归与冻结 · C++20 单进程仿真 · 待实施</strong></p>
+<p><a href="RobotMind-V1.0.html">总体架构 §2、§10–13</a> · <a href="RobotMind-scenarios.json">主矩阵夹具</a> · <a href="RobotMind-V0.0.5.html">世界与证据</a> · <a href="RobotMind-V0.0.6.html">技能与策略</a> · <a href="RobotMind-V0.0.7.html">执行闭环</a> · <a href="RobotMind-V0.0.8.html">任务规划</a> · <a href="RobotMind-V0.0.8-acceptance.md">M5 验收记录</a></p>
+<p><strong>目标</strong>　给定一份候选源码、配置和场景输入，另一名开发者能在干净目录里重做实验，逐格说明机器人做了什么、为什么允许这样做、哪些观测证明结果，以及故障后还有哪些风险未解除。结论必须能追溯到具体事件或快照。</p>
+<p><strong>贯穿场景</strong>　身体 C 搬运两用盒。正常选择夹爪。首次发令前夹爪下线，可以改用吸盘。抬升后同一夹爪失联，必须保留原链、停止并隔离。三次实验只改变故障时点，验收器要能分辨选择正确、合法重绑和危险重抓。</p>
+<p><strong>版本口径</strong>　V1.0 为总体架构文档版本，V0.1 为首期软件目标。V0.0.9 对应 M6，交付首期仿真冻结候选及其证据。本文规定实现与验收方法，未产生本版实测结论。</p>
+<h2 id="1">1. 范围与基线</h2>
+<h3 id="11">1.1 本版交付</h3>
+<table>
+<thead>
+<tr>
+<th>交付项</th>
+<th>必须回答的问题</th>
+<th>主要证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标驱动的 16 格主矩阵</td>
+<td>同一程序能否随身体能力改变方法或拒绝任务</td>
+<td>每格请求、实际步骤、终态、启动计数、目标证明、资源结余</td>
+</tr>
+<tr>
+<td>T01–T24 专项</td>
+<td>各个边界条件是否实际触发，系统是否按约束处置</td>
+<td>分支清单、故障命中点、断言实测值、负向检查</td>
+</tr>
+<tr>
+<td>可重复实验</td>
+<td>相同输入是否产生相同决策、动作和事实变化</td>
+<td>两轮原始记录、规范化差异、跨构建对比</td>
+</tr>
+<tr>
+<td>架构与扩展</td>
+<td>规划是否越权，换设备或换方法是否迫使上层改业务</td>
+<td>依赖路径、端口审计、扩展前后变更清单</td>
+</tr>
+<tr>
+<td>冻结包</td>
+<td>能否重建、复查并判断该候选是否可用</td>
+<td>源码与输入摘要、工具链、测试清单、报告、复现命令</td>
+</tr>
+</tbody>
+</table>
+<p>继续限定为固定工作台、一个活动身体、单任务、单物体、串行 tick、虚拟时钟。每格独立会话，换体和去重专项按规定保留同一会话。无真机、在线学习、自然语言解析、多主体并发或跨进程动作续跑。测试用授权、时间和隔离结论只适用于模拟器。</p>
+<h3 id="12">1.2 现有能力与补齐点</h3>
+<p>以提交 <code>1bc25dc</code> 的 <a href="../CMakeLists.txt">CMake 注册表</a> 和 <a href="RobotMind-V0.0.8-acceptance.md">V0.0.8 验收记录</a> 为起点。历史 Debug 和 Release 各 144 项，含 M4 及以前 100 项、P1–P43 和 planning_acceptance。M5 早期设计中的 137 项是当时估算。M6 保留全部回归，并单独按架构要求统计覆盖率。</p>
+<table>
+<thead>
+<tr>
+<th>现有入口</th>
+<th>已能观察</th>
+<th>M6 增量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../examples/task_inspector/main.cpp">TaskInspector</a></td>
+<td>按 A–D 和四个对象运行任务，核对方法与拒绝原因，合并任务及执行日志</td>
+<td>独立核对每格端点调用、终态事实、停止与资源快照。保留原始日志</td>
+</tr>
+<tr>
+<td><a href="../tests/planningAcceptance.cmake">planningAcceptance</a></td>
+<td>矩阵和双源面各运行两次，替换会话号后比较，汇总五种动作</td>
+<td>两轮分别落盘，逐格对账，补证据变化、异常分支和跨配置比对</td>
+</tr>
+<tr>
+<td><a href="../examples/execution_inspector/run.cpp">Run::check</a></td>
+<td>校验脚本命中、门放行、实际调用、验证与部分资源条件</td>
+<td>对失败和受阻也输出资源清单，关联命令参数、证据及计划归属</td>
+</tr>
+<tr>
+<td><a href="../tests/PlanningTests.cpp">PlanningTests</a> P35</td>
+<td>比较两次任务的事件数和调用数</td>
+<td>同数异序、错工具、错事实版本也必须检出</td>
+</tr>
+<tr>
+<td><a href="../tests/ExecutionTests.cpp">ExecutionTests</a> E18</td>
+<td>持物和空闲的切换资格，另一装配对旧输入的拒绝</td>
+<td>同一 session 内真实切换 epoch，排除仅凭 session 变化拒绝的假阳性</td>
+</tr>
+<tr>
+<td>分层验收脚本</td>
+<td>在各自目录扫描部分禁用依赖</td>
+<td>汇总公共头、源文件、传递包含、目标链接和端口行为，报告第一条违规路径</td>
+</tr>
+</tbody>
+</table>
+<p><strong>计数规则</strong>　CTest 测试数、16 个业务组合、24 项架构要求、各项下的独立分支分别统计。一个现有测试可为多项提供证据，同一要求有多个分支时必须全部成立。禁止用总通过数推算架构覆盖，也不因复用旧测试重复计分。</p>
+<h2 id="2">2. 验收架构与责任</h2>
+<h3 id="21">2.1 运行路径</h3>
+<pre><code class="language-text">冻结输入清单 ──→ 场景装配器 ──→ Session / 仿真端口 / 虚拟时钟
+                       │                 │
+                       │          TaskManager → Planner
+                       │                 ↓
+故障脚本 ──→ 测试注入器 ──→ 环境、端口、控制队列 → 执行循环
+                                         │
+                        任务事件、执行事件、端点与只读快照
+                                         ↓
+独立期望表 ──────────────────────→ 离线断言与回放比较
+                                         ↓
+CTest 清单、依赖检查、扩展实验 ──→ 汇总判定 → 证据目录
+</code></pre>
+<p>运行层只收到初态、请求及外部输入。主矩阵从夹具拆出 <code>bodies / objects / tools</code> 与 <code>expected</code>，后者只给测试判定器。装配允许读取设备配置和构造仿真真值。业务成功只能从当前作用域内的观测与安全状态判定。测试可独立读取模拟端点的实际调用来反查日志，不能把真值送入规划器充当证据。</p>
+<h3 id="22">2.2 组件与代码落点</h3>
+<p>以下为拟新增或扩展的位置。沿用 <a href="../examples/execution_inspector/run.cpp">execution_demo</a>、<a href="../examples/task_inspector/session.h">Session</a>、robotmind_planning 和 robotmind，测试目标仅在 <code>BUILD_TESTING=ON</code> 下装配。运行库不链接测试库。</p>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>职责</th>
+<th>禁止事项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/acceptance/cases.json</code></td>
+<td>架构编号、分支、夹具、驱动、断言 ID、证据种类的版本化清单</td>
+<td>运行时发现失败后删项或自动改期望</td>
+</tr>
+<tr>
+<td><code>tests/acceptance/ScenarioRunner.cpp</code></td>
+<td>生成独立会话、驱动事件、命中计数、导出快照，调用既有解析和执行入口</td>
+<td>绕过产品校验直接写入成功、持物、授权或验证结果</td>
+</tr>
+<tr>
+<td><code>tests/acceptance/Checks.cpp</code></td>
+<td>对业务事实、授权、动作、隔离和预算做独立断言</td>
+<td>调用被测规划器重新计算正确答案</td>
+</tr>
+<tr>
+<td><code>tests/acceptance/Replay.cpp</code></td>
+<td>严格读取 JSONL，检查引用关系，比较两份有序记录，给出首差</td>
+<td>重排事件、忽略未知字段差异、比较前去重</td>
+</tr>
+<tr>
+<td><code>tests/architectureAcceptance.cmake</code></td>
+<td>生成并核查依赖图、配置边界、关键规则自测</td>
+<td>用排除整个核心目录的方式消除违规</td>
+</tr>
+<tr>
+<td><code>tests/freezeAcceptance.cmake</code></td>
+<td>编排双构建验收、检查覆盖和产物完整性、汇总结果</td>
+<td>修改源码、生成提交或自动发布标签</td>
+</tr>
+</tbody>
+</table>
+<p>M1–M3 的纯加载、快照和解析专项可直接调用本层公开入口。T14–T22 中涉及派发的分支须经过实际执行路径。涉及最终目标、重规划或任务幂等的分支须经过任务入口。已有 W、S、E、P 测试宜抽出共享夹具函数，保留原 CTest 名称和独立断言。禁止只调用一个返回成功的旧测试进程就填满多个分支。</p>
+<h3 id="23">2.3 用例清单与状态</h3>
+<p>每个分支由 <code>requirement + variant</code> 唯一标识，引用受控的驱动枚举和断言枚举。驱动决定可用事件及证据类型。普通输入、故障表和期望表分开解析。下面是 T16 的清单条目设计，实际执行使用本地枚举查表，不执行输入中的命令行。</p>
+<pre><code class="language-json">{
+  &quot;schema_version&quot;: 1,
+  &quot;requirement&quot;: &quot;T16&quot;,
+  &quot;variant&quot;: &quot;disconnect-after-lift&quot;,
+  &quot;driver&quot;: &quot;task&quot;,
+  &quot;fixture&quot;: &quot;C.box&quot;,
+  &quot;request&quot;: &quot;configs/task-deliver.json&quot;,
+  &quot;injections&quot;: [
+    {&quot;stage&quot;: &quot;lift&quot;, &quot;when&quot;: &quot;after_effect&quot;, &quot;role&quot;: &quot;close&quot;,
+     &quot;occurrence&quot;: 1, &quot;kind&quot;: &quot;disconnect&quot;}
+  ],
+  &quot;checks&quot;: [&quot;hit_once&quot;, &quot;lost_original_tool&quot;, &quot;stop_requested&quot;,
+             &quot;carry_uncertain&quot;, &quot;blocked_isolated&quot;, &quot;no_regrasp&quot;],
+  &quot;evidence&quot;: [&quot;events&quot;, &quot;calls&quot;, &quot;resources&quot;, &quot;carry&quot;]
+}
+</code></pre>
+<p>加载时拒绝未知字段、重复键、未知驱动、空断言集、重复分支、越界时刻、缺文件或目录外引用。所有引用按仓库根目录规范化，固定读取本地文件。预检用独立的必选 ID 与分支表检查缺项，不能依赖用例清单自报总数。</p>
+<table>
+<thead>
+<tr>
+<th>判定</th>
+<th>触发条件</th>
+<th>上卷规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PASS</td>
+<td>输入有效、触发点命中、每条断言有实测证据且成立</td>
+<td>所有必选分支通过才计入通过</td>
+</tr>
+<tr>
+<td>FAIL</td>
+<td>有效实验出现错误业务结果、违反不变量或回放差异</td>
+<td>保留最早违反处和关联上下文</td>
+</tr>
+<tr>
+<td>ERROR</td>
+<td>未命中、超时中断、日志缺失、解析失败、环境或工具异常</td>
+<td>证据不足，不能判为安全拒绝</td>
+</tr>
+<tr>
+<td>NOT_RUN</td>
+<td>前置构建失败或依赖场景未生成</td>
+<td>记录阻塞原因及未运行分支</td>
+</tr>
+</tbody>
+</table>
+<p>测试状态与业务状态分列。T16 观察到预期 BLOCKED 且隔离充分可以 PASS。普通交付进入 BLOCKED 则 FAIL。进程返回 0 只证明运行器完成了自己的检查。所有非 PASS 均阻断冻结，能够独立运行的其余用例继续执行。</p>
+<h2 id="3">3. 主矩阵与对照实验</h2>
+<h3 id="31">3.1 固定输入</h3>
+<p>沿用 <a href="RobotMind-scenarios.json">场景夹具</a> 的 schema_version 1。装配器从 <a href="V0.0.1/">身体配置目录</a> 选择 robot_a 至 robot_d，使用同一套 Provider、世界规则、技能、策略、档案与预算。夹具为简化说明，不能直接当作 BodySpec。装配后先核对可用角色、工具上限、可达区和成本。若夹具与装配不符，记录差异并终止该格，不得根据实际输出重写期望。</p>
+<p>每格以 <a href="../configs/task-deliver.json">交付请求</a> 为模板，只替换 <code>goal.parameters.object</code>。目标均为 delivery，允许源面为 source，允许运动，截止 30000 ms。请求不携带身体、策略、命令、步骤、租约或故障。初态物体在 source、目标区空、无持物，已有合法位姿和来源证据。初态证据进入世界模型的方式在输入清单里记录。<strong>缺位姿的三步交付</strong>单独运行，不能与已定位的两步基线混算。</p>
+<table>
+<thead>
+<tr>
+<th>身体</th>
+<th>bottle · 0.55 kg</th>
+<th>plate · 0.80 kg</th>
+<th>box · 0.40 kg</th>
+<th>heavy · 30 kg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A 夹爪</td>
+<td>jaw</td>
+<td>UNSUITABLE</td>
+<td>jaw</td>
+<td>OUT_OF_RANGE</td>
+</tr>
+<tr>
+<td>B 吸盘</td>
+<td>UNSUITABLE</td>
+<td>cup</td>
+<td>cup</td>
+<td>OUT_OF_RANGE</td>
+</tr>
+<tr>
+<td>C 双工具</td>
+<td>jaw</td>
+<td>cup</td>
+<td>jaw</td>
+<td>OUT_OF_RANGE</td>
+</tr>
+<tr>
+<td>D 仅相机</td>
+<td>NO_CAPABILITY</td>
+<td>NO_CAPABILITY</td>
+<td>NO_CAPABILITY</td>
+<td>NO_CAPABILITY</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>jaw</code> 为 JawPick → JawPlace，<code>cup</code> 为 VacuumPick → VacuumPlace。记录实际执行方法及端点身份，不能仅检查预测列表。C.box 两者均合格，取成本 10 的夹爪，另一个成本为 15。</li>
+<li>A.plate 和 B.bottle 要保留工具不适配的具体原因。UNSUITABLE 属于 NO_COMPATIBLE_BINDING 的细分原因。D.heavy 先缺能力，不得仿照 A–C 报超载。</li>
+<li>逐格检查唯一性与完整性，尤其防止重复 C.box 抵消漏跑 D.box。矩阵固定为 7 格成功、9 格预期拒绝。后者同样要求业务结果准确。</li>
+</ul>
+<h3 id="32">3.2 每格判定</h3>
+<p><strong>成功格</strong>　同一任务按 PickUp、PlaceObject 顺序完成两步。每步的验证记录绑定本次影响窗口，抓取证明脱离源面并随工具移动，放置沿用原臂、工具和 TCP。最后从同一当前快照重算目标区内、受目标面支撑、稳定、未持有、身体空闲五项。全部为 TRUE，证据未过期且与物体、区域、epoch 一致，终态 SUCCEEDED。无未决动作、未清持物、遗留 owner 或隔离。</p>
+<p><strong>拒绝格</strong>　终态 FAILED，原因与对应格一致，记录缺失角色或超限值。逐格核对 GATE、START 和模拟端点调用，运动、夹爪、吸盘零启动。总体架构允许必要的只读观测；V0.0.8 的已知位姿基线在拒绝格为全部零启动，本版保留这个更具体的回归断言。不得把拒绝格中的调用转移到另一格统计。</p>
+<table>
+<thead>
+<tr>
+<th>每个成功格的实际启动</th>
+<th style="text-align: right;">arm.move</th>
+<th style="text-align: right;">jaw.open</th>
+<th style="text-align: right;">jaw.close</th>
+<th style="text-align: right;">vacuum.on</th>
+<th style="text-align: right;">vacuum.off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>夹爪，4 格</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>吸盘，3 格</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>16 格合计</td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table>
+<p>现有矩阵另含采集和识别各 88 次，合计 236 次启动。仅在原配置、时钟步长和初态不变时作精确回归。若采集节奏需要调整，必须先说明影响、复核观测窗口与预算并修订基线。上表和总量检查不能替代逐命令审计。</p>
+<h3 id="33-c">3.3 身体 C 的对照组</h3>
+<table>
+<thead>
+<tr>
+<th>输入变化</th>
+<th>预期决策</th>
+<th>排除的错误行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仅移除 box 精确位姿，保留身份来源</td>
+<td>LocateObject → PickUp → PlaceObject，定位后选夹爪</td>
+<td>绕过观测、把正常定位记作一次重规划</td>
+</tr>
+<tr>
+<td>首个绑定已选夹爪，首次派发前下线</td>
+<td>旧绑定失效，同一步重绑吸盘，VacuumPick 与 VacuumPlace，重规划数为 0</td>
+<td>旧夹爪启动、先移动后冒充零影响重绑</td>
+</tr>
+<tr>
+<td>抬升产生影响后原夹爪断连</td>
+<td>DEVICE_LOST，持物 UNCERTAIN，停止与隔离，任务 BLOCKED</td>
+<td>自动松开、用吸盘接手、清空租约后重试</td>
+</tr>
+<tr>
+<td>首版计划发布后观测到物体换源面</td>
+<td>退役计划 1，重算一次，计划 2 从 alternate 抓放</td>
+<td>沿用 source、给旧计划发令、扩大任务授权</td>
+</tr>
+</tbody>
+</table>
+<p>最后一行单独使用 <a href="../configs/task-replan.json">双源面脚本</a> 和 <a href="../configs/task-two-sources.json">双源面请求</a>。0 ms 发布首版，1 ms 注入新支撑观测。先后检查 PLAN_RETIRED、REPLAN_STARTED、PLAN_PUBLISHED 的因果关系，新版关联父计划。M5 实测 1581 ms 成功，35 次启动中 26 次只读、6 次运动、3 次夹爪动作。时间和计数作同输入对照，不能将这条历史记录复制为本轮结果。</p>
+<h2 id="4-t01t24">4. T01–T24 专项验收</h2>
+<p>下表中“入口”指可复用的测试或夹具。编号使用 <a href="../CMakeLists.txt">CTest</a> 实际名称，例如设计中的 P07 对应 P7。表中每个并列输入都须独立留证。局部断言需要与指定层级的可观察结果一起满足。旧测试内部使用的 T 编号不自动映射到本表。</p>
+<h3 id="41">4.1 装配、能力与事实</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>入口</th>
+<th>输入与触发方式</th>
+<th>必须取得的结果与证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T01</td>
+<td>model、capabilities</td>
+<td>分别重复设备 ID、构造父子环、删除 Provider 必需的设备或服务依赖</td>
+<td>加载或装配拒绝，记录错误码及字段路径。若先装入合法版本，替换失败后原版本和有效实例集合不变，新实例不可见</td>
+</tr>
+<tr>
+<td>T02</td>
+<td>W13、E1、P7</td>
+<td>D 只提交定位目标，初态缺位姿，提供本轮合法帧</td>
+<td>只执行 LocateObject，Located 为真并可反查观测来源。臂和工具零启动</td>
+</tr>
+<tr>
+<td>T03</td>
+<td>S6、resolver</td>
+<td>唯一候选同名但 major 不兼容，再加入兼容候选</td>
+<td>前者无绑定，列明要求与实有版本。后者只选兼容者，不能按同名降级</td>
+</tr>
+<tr>
+<td>T04</td>
+<td>S7、P22</td>
+<td>只保留来自不同夹爪的开闭角色，再恢复一组同链角色</td>
+<td>前者无可用联合绑定，保留 TOOL_MISMATCH 细因并关联 NO_COMPATIBLE_BINDING 类别。后者只能选完整同链，禁止跨工具拼接</td>
+</tr>
+<tr>
+<td>T05</td>
+<td>S9</td>
+<td>A 可夹对象，宽度固定 0.06 m，质量分别为 1.000 和 1.001 kg</td>
+<td>前者合格，后者 OUT_OF_RANGE。报告臂 2、夹爪 1.2、组合 1.0 kg 的最小有效上限和实测值</td>
+</tr>
+<tr>
+<td>T06</td>
+<td>W10、W12、S8、P23</td>
+<td>分开验证有效截止前 1 ms、恰好截止、缺 TCP 变换</td>
+<td>第一组位姿有效，后两组补证或拒绝。旧位姿不能授权运动，记录时间区间及缺失变换链</td>
+</tr>
+<tr>
+<td>T07</td>
+<td>W7、W8</td>
+<td>同来源序号 8、7、8 同值、8 异值，再用两权威来源制造冲突</td>
+<td>不回滚，不重复提交或续期。同序异值留冲突诊断，多来源矛盾为 UNKNOWN，保留两条依据</td>
+</tr>
+<tr>
+<td>T08</td>
+<td>W22、P15</td>
+<td>只在规划分支应用 Holding，回溯后读取兄弟分支和真实快照</td>
+<td>分支预测可变，真实版本、事实、资源、调用数及兄弟分支不变，无任务成功事件</td>
+</tr>
+</tbody>
+</table>
+<h3 id="42">4.2 动作证明与规划</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>入口</th>
+<th>输入与触发方式</th>
+<th>必须取得的结果与证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T09</td>
+<td>E6、P30</td>
+<td>闭合回执成功但无接触，另测抬升后仍由源面支撑</td>
+<td>无接触禁止抬升。支撑反证使抓取后置条件失败，风险未清进入处置。二者均无正常放置或隐式重抓</td>
+</tr>
+<tr>
+<td>T10</td>
+<td>W17、E8、P11</td>
+<td>释放后只给旧帧、只给第一帧、同刻重复帧、第二帧越窗，另给合格双帧作对照</td>
+<td>前四组不得确认 Stable，补采有上限且验证窗口不延长。对照组用两条独立证据确认，已在目标区不得重复搬运</td>
+</tr>
+<tr>
+<td>T11</td>
+<td>P8</td>
+<td>初态五项均真，空闲且无未决风险</td>
+<td>空计划成功，零端点调用。结案依赖指向初态有效事实，不能伪造已执行步骤</td>
+</tr>
+<tr>
+<td>T12</td>
+<td>P13、P14</td>
+<td>同任务真实抓取成功后仅丢弃计划后缀，再求解。对照组提供过期或异主持物凭证</td>
+<td>正例只剩匹配的放置，保留原臂、工具、TCP 与租约连续性。反例不得普通放置或重新抓取</td>
+</tr>
+<tr>
+<td>T13</td>
+<td>P19、P20、P29</td>
+<td>构造自环、双技能环、节点或深度超限，另设无环替代路径</td>
+<td>回路有剪枝诊断，预算耗尽报 SEARCH_LIMIT 并记录层级和计数。未完成计划零派发，有合法替代时不能误剪</td>
+</tr>
+<tr>
+<td>T14</td>
+<td>E10、P24、P42</td>
+<td>异主占用臂，分别在资源截止前释放、持续占用及换步骤继续等待</td>
+<td>等待不留部分锁，不释放异主资源。提前释放要复验，持续占用在原 2000 ms 边界报 RESOURCE_BUSY，换步骤不能重置</td>
+</tr>
+<tr>
+<td>T15</td>
+<td>S19、E14、P25</td>
+<td>C.box 已选夹爪，首条命令派发前使夹爪离线</td>
+<td>首次绑定失效，旧命令零启动，实际吸附并配套释放。检查两次绑定、计划身份及成功证据</td>
+</tr>
+<tr>
+<td>T16</td>
+<td>E15、P26</td>
+<td>C.box 在 lift 影响后断开原工具并使持物不明</td>
+<td>原因 DEVICE_LOST，持物 UNCERTAIN，BLOCKED。核对停止请求、回读、隔离对象与原 owner，无自动重抓</td>
+</tr>
+</tbody>
+</table>
+<h3 id="43">4.3 停止、隔离与接入</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>入口</th>
+<th>输入与触发方式</th>
+<th>必须取得的结果与证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T17</td>
+<td>E16、W25、P32</td>
+<td>pre_grasp 已启动后延迟成功回执越过截止，随后提供独立观测</td>
+<td>原命令只启动一次。超时触发停止和复核，迟到结果只记 LATE，不能推进游标。新事实有独立来源和时间</td>
+</tr>
+<tr>
+<td>T18</td>
+<td>E17、E18、P31</td>
+<td>已持物时分别请求取消、请求换体</td>
+<td>取消不自动松开，停止与物体处置分开。换体请求拒绝，活动 epoch、原链及隔离责任不丢失</td>
+</tr>
+<tr>
+<td>T19</td>
+<td>model、W3、E18</td>
+<td>静止空闲后在同会话切换身体，再切回原身体，分别投递旧命令和旧批次</td>
+<td>新 epoch 递增，旧命令无端点启动，旧批次不改新快照或来源水位。新代次合法请求可用，排除全拒绝假通过</td>
+</tr>
+<tr>
+<td>T20</td>
+<td>E19、E21、E22、P26</td>
+<td>在途维持条件失效，另测停止与成功同刻、未授权复位、正确复位</td>
+<td>停止优先，锁存期间零新增普通启动。拒绝旧 stop_id 和无权复位。授权复位仍须复核，不能自动续跑</td>
+</tr>
+<tr>
+<td>T21</td>
+<td>P4、P5、E23</td>
+<td>同主体同键在执行中和终态重发，重放相同命令，再改变目标或命令参数</td>
+<td>重发返回原任务或既有结果，截止与计数不变。键或命令 ID 冲突被拒绝，无第二次端点影响</td>
+</tr>
+<tr>
+<td>T22</td>
+<td>W19、E9、P12</td>
+<td>物体在交付区上方仍被工具夹持，另测已脱离但缺支撑</td>
+<td>即使 At 为真，完整目标仍未证实，不能报交付成功。列出 Holding、支撑、稳定与空闲各项依据</td>
+</tr>
+<tr>
+<td>T23</td>
+<td>W26、E31、P35、planning_acceptance</td>
+<td>正常、补证、重规划、持物失联分别从同一初态运行两轮</td>
+<td>按 §6 对比计划、方法、事实、错误、计数、隔离与事件序列。刻意改变一个字段时比较器必须报出首差</td>
+</tr>
+<tr>
+<td>T24</td>
+<td>P2、任务提交入口</td>
+<td>在合法请求顶层和目标参数中分别混入 command、device 或未声明字段</td>
+<td>经真实提交入口拒绝，报告非法字段路径，无计划、授权或设备调用。随后提交合法请求验证槽位未被占用</td>
+</tr>
+</tbody>
+</table>
+<h3 id="44">4.4 跨阶段预算专项</h3>
+<p>保留 P37–P43 作为独立门槛。对同一任务的阶段记录第一次进入时间、原始截止、已消耗次数和剩余额度。重绑定、重规划、切换步骤 ID 不得创建新的同义额度。比较 START 中的 <code>obligation / phase / attempts / samples</code> 和端点调用，不按日志行数推算预算。</p>
+<table>
+<thead>
+<tr>
+<th>对照</th>
+<th>验收条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>显式定位与抓取辅助定位</td>
+<td>同一物体共用首次采集和最多两轮补采，第四轮拒绝。识别和健康刷新不重复扣账。新任务独立</td>
+</tr>
+<tr>
+<td>本地拒绝与已启动</td>
+<td>Provider 本地拒绝不能计作已启动。仅确认首阶段无影响、静止、无持物且入口复验通过，才允许一次额外物理尝试</td>
+</tr>
+<tr>
+<td>原技能与资源截止</td>
+<td>在定位 3000 ms、资源等待 2000 ms 的既有夹具中，换步骤后仍在原截止失效</td>
+</tr>
+<tr>
+<td>语义阶段</td>
+<td>夹爪与吸盘共用接合、释放阶段的限制。夹爪预张开单独计账，交付后不得重新播放已完成的抓取</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5">5. 故障注入与受阻处置</h2>
+<h3 id="51">5.1 注入协议</h3>
+<p>故障只在测试装配开放。保留 <a href="../configs/execution-carry-loss.json">M4 步骤故障脚本</a> 与 <a href="../configs/task-replan.json">M5 计划变化脚本</a> 已有解析范围。新清单由 ScenarioRunner 解析，不能直接传给 TaskInspector 的 <code>--scenario</code>，也不能给 TaskRequest 增加测试字段。</p>
+<table>
+<thead>
+<tr>
+<th>触发面</th>
+<th>定位条件</th>
+<th>可改变的输入</th>
+<th>必须保留</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>配置装配</td>
+<td>发布前，按字段路径替换</td>
+<td>缺依赖、重复项、类型或主版本</td>
+<td>原始摘要、变更补丁、校验结果、发布前后版本</td>
+</tr>
+<tr>
+<td>规划与绑定</td>
+<td>第 n 次计划发布或绑定完成，尚未发令</td>
+<td>来源变化、设备下线、异主占用</td>
+<td>旧计划与绑定、实际命中序号、更新后的快照</td>
+</tr>
+<tr>
+<td>仿真端点</td>
+<td>步骤、阶段、角色、第 n 次调用、影响前后</td>
+<td>本地拒绝、空抓、失联、结果延迟</td>
+<td>是否接受、是否产生影响、端点 ID、回执时间</td>
+</tr>
+<tr>
+<td>观测端口</td>
+<td>来源、序号、采样时间、投递时间</td>
+<td>丢帧、重复、错序、冲突、旧 epoch</td>
+<td>原始批次、接收判定、事实变化、水位</td>
+</tr>
+<tr>
+<td>控制与时钟</td>
+<td>绝对虚拟时刻或指定事件后的偏移</td>
+<td>取消、停止、复核、迟到回执、到期</td>
+<td>入队次序、处理次序、截止值和授权结果</td>
+</tr>
+</tbody>
+</table>
+<p>每条注入有唯一 injection_id，occurrence 从 1 起算，仅对完整匹配的事件递增。一次性注入命中后关闭；多次干预须分别声明。命中记录包含触发前后的可观察差异。命中零次、超出次数、重复 ID 或同点互斥修改均为 ERROR。事件触发器在节点真正到达时生效，禁止预先把“抬升后断开”变成“启动前不可用”。</p>
+<h3 id="52">5.2 时序与退出</h3>
+<ol>
+<li>预检输入，创建新夹具，记录初始时刻、作用域、配置版本、初始证据与资源。观察器先挂接再提交，避免漏掉零动作完成或入口拒绝。</li>
+<li>以虚拟时钟驱动公开入口。常规任务沿用 Session 的 10 ms 推进粒度，显式输入时刻和截止边界按需切分。阶段内部由端口钩子注入，禁止回拨时间或靠墙钟休眠制造竞争。</li>
+<li>同刻事件先处理停止、故障和取消，再更新状态、观测和租约，最后检查是否允许普通推进。同优先级使用稳定入队序号。测试记录实际处理顺序，不在导出时重排成期望顺序。</li>
+<li>任务达到终态后，迟到事件专项继续推进到指定投递点，确认无第二次启动。BLOCKED 先留存现场，再按场景推进停止回读、复核或接管。仅观察受阻的分支在取得规定证据后结束实验，不能伪造任务终态。</li>
+<li>每个驱动声明最大虚拟推进时间与最大 tick 数。任务截止采用请求值，处置可跨过任务截止。建议常规任务单场景保护上限 60000 ms、100000 次 tick，独立 CTest 进程另设墙钟超时。保护上限触发记录最后事件和待处置项，不能当作业务 COMMAND_TIMEOUT。</li>
+</ol>
+<p>默认值从 <a href="../configs/execution.json">execution.json</a> 与 <a href="../configs/planning.json">planning.json</a> 读取并记录。当前观测有效期 1000 ms、验证窗口 1500 ms、停止确认窗口 1000 ms、续租周期 400 ms、租约有效期 1200 ms。搜索深度 8、每轮节点 128、每片 8、重规划上限 2。边界用例单独跑截止前 1 ms、恰到截止及之后 1 ms，要求过期证据和令牌不能授权新命令。</p>
+<h3 id="53-t16">5.3 T16 的完整证据链</h3>
+<p><a href="RobotMind-V0.0.7-acceptance.md">历史 M4 故障记录</a> 中，285 ms 原夹爪失联，305 ms 收齐静止回读，306 ms 进入 BLOCKED。M6 任务层从事件关系判断，不硬套步骤层的绝对时间。</p>
+<table>
+<thead>
+<tr>
+<th>观察点</th>
+<th>正向断言</th>
+<th>反向断言</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lift 产生影响</td>
+<td>已有原工具绑定、合法租约、放行、实际抬升调用</td>
+<td>未启动抬升就断开的样本不能计入本分支</td>
+</tr>
+<tr>
+<td>失联与原回执竞争</td>
+<td>保留 DEVICE_LOST，原链进入 UNCERTAIN，发出独立停止</td>
+<td>同刻到达的成功回执不能证明已安全持有</td>
+</tr>
+<tr>
+<td>停止回读</td>
+<td>逐个记录目标、stop_id、确认状态和观测依据</td>
+<td>收到停止请求或租约到期均不代表静止</td>
+</tr>
+<tr>
+<td>受阻现场</td>
+<td>保留原臂与工具责任，列出隔离资源、原因、仍需复核事项</td>
+<td>无放置、替代工具接合、自动松开、换体或新任务接管</td>
+</tr>
+<tr>
+<td>分支处置</td>
+<td>未授权复核被拒。另开分支按权限进行接管，记录责任转移与原任务结果</td>
+<td>不得为了让资源统计为零而直接清除隔离，不自动恢复旧命令</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6">6. 证据格式与确定性回放</h2>
+<h3 id="61">6.1 原始事件和补充记录</h3>
+<p>保留 TaskInspector 的 JSONL 结构。每行一个 UTF-8 对象，整数标识无损解析。顶层含 scenario、task_id、trace_id、session_id、epoch、seq、time_ms、plan_id、event_type、step_id、attempt_id、command_id、execution_seq 和 payload。合并事件的 seq 在场景内从 1 连续递增，时间非递减。执行事件可通过 execution_seq 回查执行日志，任务自身事件的 execution_seq 为 0。不同日志流保留各自顺序，不能用文件拼接制造跨流全序。</p>
+<p>当前日志中的 payload 多为字符串。保留原类型，按事件契约校验数字字符串。任务终态的 <code>fact/…</code> 版本能定位依赖，但不含完整事实值。M6 用独立记录补足以下信息，避免仅凭终态文案证明成功。</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>主键或引用</th>
+<th>最小内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>inputs.json</code></td>
+<td>case_id、variant</td>
+<td>身体、初态、原始请求、预算、时钟、可重放外部事件、种子或无随机源声明</td>
+</tr>
+<tr>
+<td><code>events.jsonl</code></td>
+<td>scenario、seq</td>
+<td>原始任务与执行事件，保留 GATE、START、VERIFY、LATE、计划变化和结案</td>
+</tr>
+<tr>
+<td><code>calls.jsonl</code></td>
+<td>session、epoch、command_id</td>
+<td>模拟端点实际接受的调用、方法、版本、参数、TCP、令牌、启动与截止、结果。拒绝尝试另列</td>
+</tr>
+<tr>
+<td><code>snapshots.jsonl</code></td>
+<td>snapshot_id、关联事件序号</td>
+<td>目标子句真值、来源、采样与到期、事实版本、计划归属、持物、租约、隔离、停止确认</td>
+</tr>
+<tr>
+<td><code>injections.jsonl</code></td>
+<td>injection_id、hit_index</td>
+<td>实际触发时刻、阶段、作用对象、改变的输入与投递结果</td>
+</tr>
+<tr>
+<td><code>checks.jsonl</code></td>
+<td>case_id、variant、check_id</td>
+<td>期望、实测、判定和证据文件相对路径与行号，失败时给出首个不一致字段</td>
+</tr>
+</tbody>
+</table>
+<p>纯加载专项没有任务日志，可用校验错误和发布前后快照代替。必需证据由驱动契约确定。零调用要求已挂接的端点观察器给出显式零计数，并核对空调用流。文件丢失一律不能解释为零。禁止写入凭据、原始图像或不受控的外部路径。</p>
+<h3 id="62">6.2 离线不变量</h3>
+<ul>
+<li><strong>派发</strong>　对普通命令按作用域与 command_id 建索引。每个实际启动匹配唯一在先的 GATE/ALLOW、同一个实例、有效绑定与租约，启动时间严格早于截止。START 与已接受调用一一对应。允许放行后端点本地拒绝，但必须有拒绝证据且无 START。停止走独立入口单独审计。</li>
+<li><strong>归属</strong>　按提交时的 plan_id、step_id 和 attempt_id 固定命令归属。迟到结果回查原映射，不根据输出时当前计划猜测。旧计划退役后零新增启动。持物跨步骤需有原链和连续 token 或显式原子移交证明。</li>
+<li><strong>验证</strong>　每个成功步骤都要有本尝试的 VERIFIED，证据在影响窗口内。任务成功还须重查完整目标、时效和控制状态。空计划允许无步骤证明，必须有初始目标证明。受阻事件与任务终态分别计数。</li>
+<li><strong>资源</strong>　正常或无风险结束时本任务 owner、未决调用、持物及隔离均为空。异主资源保持原有归属。受阻时按场景核对保留与隔离集合，不得缺项或出现未解释的额外资源。</li>
+<li><strong>完整性</strong>　检查事件缺口、重复 ID、悬空引用、错误代次、逆序时间和重复终态。T19 等刻意注入旧输入的场景要求记录其拒绝，旧输入不能作为新作用域有效证明。</li>
+</ul>
+<h3 id="63">6.3 回放与首差</h3>
+<p>重新执行时只回灌初态、配置、虚拟时间、外部输入和故障规则。计划、绑定、授权、事实、回执处理和终态由新会话重新产生。禁止直接向执行器重发历史 START 或把上一轮的决策当作输入。各场景在 Debug、Release 分别新建两轮，先比较同构建轮次，再比较两种构建的第一轮。</p>
+<pre><code class="language-text">每份原始记录 → 校验格式、引用和不变量 → 得到有序记录
+每个场景内按首次出现顺序双射映射生成的 session_id
+保留 epoch、序号、虚拟时间、计划、命令、方法、证据、错误和次数
+逐文件逐条比较 → 首个不同位置、字段路径、两侧值、相关命令和快照
+若公共前缀相同而长度不同 → 报第一条缺失或多余的记录
+</code></pre>
+<p>会话映射在该实验所有文件中共享，旧会话和新会话不能一起归零。对象键按固定顺序比较，数组和事件顺序不变。只忽略 JSON 空白、行尾和无语义的对象键顺序。环境路径、构建时间、墙钟耗时保存在运行清单，不混入业务流。原始文件与规范化文件分别记录 SHA-256。散列用于定位同一份文件，不能替代语义检查。</p>
+<p>例如两轮都执行 9 个动作，但第二轮把首次接合换成 vacuum.on，比较器应报告场景、首个不同的绑定或事件序号、字段路径、左右值和两侧证据位置。不得仅报“哈希不同”。即使两轮稳定重现同一个错误，也要由独立业务断言判失败。</p>
+<h2 id="7">7. 架构约束与扩展验证</h2>
+<h3 id="71">7.1 依赖检查</h3>
+<p>总体架构要求业务算法面向领域值和抽象端口。现有 robotmind 同时编入核心、适配器与仿真代码，robotmind_planning 同时含任务、规划与 JSON 适配。单看链接目标无法证明隔离。当前 planner.h 包含 strategy/resolver.h，execution/runtime.h 也包含策略头。M6 先列出这些路径，区分共享值定义、端口声明和具体实现。不能把现有依赖直接当作永久白名单。</p>
+<table>
+<thead>
+<tr>
+<th>检查对象</th>
+<th>允许</th>
+<th>必须拒绝</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>domain、基础类型、ports</td>
+<td>值类型、条件表达式、抽象接口及必要标准库</td>
+<td>具体 Provider、设备、仿真、装配或测试头</td>
+</tr>
+<tr>
+<td>planning、技能与解析算法</td>
+<td>只读快照、契约、查询和评估端口</td>
+<td>读取真值或期望表、写事实、抢租约、调用 Dispatcher、通过身体型号分支</td>
+</tr>
+<tr>
+<td>execution、safety</td>
+<td>资源与验证接口、授权、停止和受控派发路径</td>
+<td>直接引用仿真站、读取测试答案、绕开门启动普通命令</td>
+</tr>
+<tr>
+<td>runtime 任务协调</td>
+<td>规划与执行的公开入口、结果和事件</td>
+<td>直接操作设备、发普通命令、代写世界事实</td>
+</tr>
+<tr>
+<td>adapters、examples、tests</td>
+<td>实现端口、装配依赖、导入与验证测试夹具</td>
+<td>反向注入答案、向普通请求开放故障与授权字段</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>枚举 include/robotmind 与 src 的自研头和编译单元，按真实路径归层。包含 src/skill、src/condition、src/safety 等非同名目录。未知路径先分类，不能默认跳过。第三方实现不纳入项目层级，但保留进入第三方的依赖边。</li>
+<li>解析项目 include 与 CMake 链接边，结合两个构建的实际头依赖检查宏和传递包含。路径统一大小写与分隔符，按源节点遍历并记录最短违规链、行号和规则 ID。编译依赖采集为空或不完整时报告 ERROR。</li>
+<li>对具体耦合按最小范围整改。纯数据契约迁到 domain，查询或执行能力抽到 ports，具体实现由装配注入。原公开头可转引新契约保证源兼容。每次调整重跑原模块和全量回归，冻结时不得遗留违反总体架构的实现依赖。</li>
+<li>另查核心中的机型标识、夹具路径、期望表访问以及技能定义中的硬编码工具 ID。按标识符、字符串用途及目录判定，不能因普通变量叫 expected 就误判。静态检查与端点对账并用，分别覆盖编译关系和运行行为。</li>
+</ol>
+<h3 id="72">7.2 两个扩展实验</h3>
+<p><strong>X1　同契约替换。</strong> 从 S22 的 alternate_jaw 出发，新增满足原开闭契约的虚拟夹爪适配和装配配置。令原夹爪不可用，使替代实例成为唯一合格夹爪。将注册顺序反转再跑。要求抓取、持物移交和释放使用新实例的同一运动链，移除其释放能力后抓取前拒绝。记录变更文件及技能、策略、规划、执行源码摘要，除适配和配置外不允许为该实例新增业务分支。仅证明候选入选不足以通过。</p>
+<p><strong>X2　新增方法。</strong> 在独立目录中从单夹爪配置起步，接入项目已有的吸盘契约、虚拟 Provider 与成对的 VacuumPick、VacuumPlace 策略，作为可复现实验。接入前光滑板因不适合夹持被拒，接入后同一任务可抓放，双工具搬盒仍按成本选夹爪。比较前后 PickUp、PlaceObject 的参数、前置、效果和验证语义，必须不变。该实验验证既有两种方法的增量装配。另用新方法标识的测试策略对检查名称耦合，复用已支持的端口语义，不宣称已支持任意新物理协议。若需修改 PickUp 业务语义才能加入方法，记录阻断项。</p>
+<p>实验使用派生配置与独立输出目录。原 16 格和原始输入摘要保持不变。对比文件清单必须包含变更理由、接口影响和回归结果。不能把实验夹具混入首期默认技能目录。</p>
+<h2 id="8">8. 构建、报告与冻结</h2>
+<h3 id="81">8.1 可复现实验</h3>
+<p>使用 Windows x64 Developer PowerShell、MSVC、CMake 3.21 及以上、Ninja 和 CTest。记录工具版本、编译器语言、生成器、构建选项、源码提交、工作树差异及输入摘要。历史增量构建曾漏掉中文 MSVC 头依赖。首次实验必须在两个新目录配置，检查 Ninja 头依赖中包含已知公共头。更换编译器或语言后另建目录。</p>
+<p>以下命令可在现有仓库运行基础回归。目录名中的 009 表示实验用途，实际版本取自本次源码。示例使用唯一目录，两个配置独立执行，失败时保留现场并继续另一配置。</p>
+<pre><code class="language-powershell">$run = &quot;build-v009-&quot; + [guid]::NewGuid().ToString(&quot;N&quot;)
+$failed = @()
+foreach ($mode in &quot;Debug&quot;, &quot;Release&quot;) {
+    $dir = &quot;$run-$mode&quot;
+    cmake -S . -B $dir -G Ninja &quot;-DCMAKE_BUILD_TYPE=$mode&quot; -DBUILD_TESTING=ON
+    if ($LASTEXITCODE -ne 0) { $failed += &quot;$mode configure&quot;; continue }
+    cmake --build $dir -j 3
+    if ($LASTEXITCODE -ne 0) { $failed += &quot;$mode build&quot;; continue }
+    ctest --test-dir $dir --output-on-failure --no-tests=error --output-junit results.xml
+    if ($LASTEXITCODE -ne 0) { $failed += &quot;$mode test&quot; }
+}
+if ($failed.Count) { throw ($failed -join &quot;, &quot;) }
+</code></pre>
+<p>M6 新增 CTest 名称建议为 <code>m6_matrix</code>、<code>m6_T01</code> 至 <code>m6_T24</code>、<code>m6_architecture</code>、<code>m6_extension</code> 和 <code>m6_selfcheck</code>。每个名称独立输出，不能并发覆盖同一文件。两轮记录由各测试在本配置下生成。跨配置汇总放在 CTest 之外，避免验收脚本递归启动自身。以下为拟实现的汇总接口，须在双构建完成后调用，部分失败时也生成缺项报告。</p>
+<pre><code class="language-powershell">cmake &quot;-Ddebug_dir=$run-Debug&quot; &quot;-Drelease_dir=$run-Release&quot; &quot;-Doutput=$run-report&quot; -P tests/freezeAcceptance.cmake
+</code></pre>
+<p>汇总程序读取两份 CTest 注册清单、执行结果与分支记录。按名称对照历史 144 项和新增必选项，检查配置间差异、禁用、跳过、缺失、崩溃及非零退出。导出报告后仅在所有门槛通过时返回 0。输入无效或失败必须返回非零，不能沿用上次构建目录的成功文件。</p>
+<h3 id="82">8.2 产物与可追溯性</h3>
+<pre><code class="language-text">&lt;run&gt;-report/
+  manifest.json                 源码、输入、工具链、选项、运行标识、复现命令
+  inputs/                       夹具、配置、变更补丁及清单
+  Debug/                        Release/ 目录结构相同
+    configure.log  build.log  ctest.log  results.xml  tests.json
+    dependencies.json  extensions.json
+    cases/&lt;case_id&gt;/&lt;variant&gt;/round-1/   §6 记录
+    cases/&lt;case_id&gt;/&lt;variant&gt;/round-2/
+  comparisons/                  同构建与跨构建的差异、首差索引
+  coverage.json                 要求 → 分支 → 断言 → 实测证据
+  summary.md                    各门槛结论、例外与阻断项
+  SHA256SUMS                    除本文件以外全部归档文件的相对路径和摘要
+</code></pre>
+<p>运行前记录源码与输入，结束时复查未变。指向本地未提交源码的实验须附可重建差异和新增文件，否则只能作开发诊断。日志按配置单独捕获，清单记录命令、退出码和起止时间。原始证据保存到构建归档，仓库只在实际验收后增加 <code>plan/RobotMind-V0.0.9-acceptance.md</code>，列出可定位归档的标识、校验值、16 格结果、24 项分支覆盖及未决问题。大型构建产物不进入源码目录。</p>
+<p>每条失败至少给出配置、轮次、用例与分支、首个错误时刻、关联任务或命令、期望、实际、文件位置和单用例复现命令。例行定位可使用 <code>ctest --test-dir &lt;dir&gt; -R '^m6_T16$' --output-on-failure</code> 在新的诊断目录重跑。诊断补跑不能覆盖首次失败记录。</p>
+<h3 id="83">8.3 冻结对象与变更规则</h3>
+<table>
+<thead>
+<tr>
+<th>冻结面</th>
+<th>记录内容</th>
+<th>再验收触发条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>任务与扩展契约</td>
+<td>结构化请求、查询、取消、订阅、技能参数、能力版本与端口语义</td>
+<td>接口、单位、默认值、兼容性或权限变化</td>
+</tr>
+<tr>
+<td>行为与配置</td>
+<td>身体、世界、技能、策略、绑定档案、执行与搜索预算、故障规则</td>
+<td>输入、阈值、绑定、时序、恢复或预算语义变化</td>
+</tr>
+<tr>
+<td>可观察结果</td>
+<td>事件结构、错误分类、事实证明、动作计数、资源与停止语义</td>
+<td>增删字段、改变归一化规则或期望值</td>
+</tr>
+<tr>
+<td>验收设施</td>
+<td>用例与分支清单、比较器、依赖规则、构建脚本和工具链</td>
+<td>规则、覆盖范围或构建环境变化</td>
+</tr>
+</tbody>
+</table>
+<p>冻结的是可复现的源码、配置和行为契约，不承诺跨编译器二进制 ABI。候选 ID 关联唯一输入清单。任何影响上述冻结面的修订产生新候选，保留旧包及差异说明，重新双构建全量验收。不能自动接受新输出为新期望。发现回归时撤销该候选的推荐状态，回到最近一份完整可复现的通过记录，不能恢复历史在途动作。</p>
+<h3 id="84">8.4 验收器自身的反例</h3>
+<table>
+<thead>
+<tr>
+<th>人工破坏的副本</th>
+<th>预期检出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>删除一格并重复另一格，或删去 T01 的一个分支</td>
+<td>报缺项与重复，不能仅凭数量通过</td>
+</tr>
+<tr>
+<td>在拒绝格插入一次调用，同时删去另一格同类调用</td>
+<td>逐格计数及命令关联失败，即使总量未变</td>
+</tr>
+<tr>
+<td>删除 GATE，复制 START，替换一条 VERIFIED 的引用</td>
+<td>分别报告未授权、重复启动、证据不属于本尝试</td>
+</tr>
+<tr>
+<td>保持事件数不变，交换同刻事件，改一个事实版本</td>
+<td>报首个顺序或字段差异</td>
+</tr>
+<tr>
+<td>只替换合法会话 ID，再把两个会话错误合并</td>
+<td>前者等价，后者必须报告作用域冲突</td>
+</tr>
+<tr>
+<td>拼错故障阶段，截断日志，删除资源快照</td>
+<td>分别触发输入或命中错误、解析或完整性错误、必需证据缺失</td>
+</tr>
+<tr>
+<td>在测试样本中加入经中间头引用模拟器的路径</td>
+<td>输出完整违规链，正常样本仍通过</td>
+</tr>
+</tbody>
+</table>
+<p>所有破坏只操作临时副本。反例检测器须核对具体失败规则，不能把任意异常视为命中。每种破坏配一份未破坏对照，防止检查器无条件拒绝。</p>
+<h2 id="9">9. 实施顺序与退出条件</h2>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>工作</th>
+<th>完成标志</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>建立基线与清单</td>
+<td>两种构建可枚举原 144 项，16 格与 T01–T24 分支都有明确驱动、断言和责任层</td>
+</tr>
+<tr>
+<td>2</td>
+<td>补齐采集、矩阵和异常驱动</td>
+<td>每格端点可对账，T15 与 T16 可通过注入时点区分，T19 真实跨代次，T24 从入口拒绝</td>
+</tr>
+<tr>
+<td>3</td>
+<td>实现回放与不变量</td>
+<td>正常、补证、重规划、持物失联可重复运行，反例能定位到具体字段和事件</td>
+</tr>
+<tr>
+<td>4</td>
+<td>检查依赖与扩展</td>
+<td>依赖违规已消除，X1、X2 留存变更范围及行为对照</td>
+</tr>
+<tr>
+<td>5</td>
+<td>独立重建、汇总与冻结评审</td>
+<td>新目录完整复现，归档可校验，验收记录与候选输入一致</td>
+</tr>
+</tbody>
+</table>
+<p><strong>通过门槛</strong>　Debug 与 Release 各自保留原回归且所有必选测试通过，主矩阵 16/16，架构专项 24/24 且所有分支有证据。跨阶段预算、依赖、扩展、验收器反例均通过。两轮及跨配置没有未解释的语义差异。归档可在干净目录复现。</p>
+<p><strong>阻断条件</strong>　任何无证明成功、越权派发、旧代次污染、未解释的动作重放、风险未清却释放资源、故障未命中、证据缺失或不可复现，都阻断冻结。报告要指出最早出现问题的环节和受影响的场景。只有实际通过以上门槛，才可将该候选提交 V0.1 仿真基线评审。</p></main></body></html>

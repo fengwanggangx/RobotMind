@@ -233,7 +233,7 @@ namespace robotmind::execution
 	public:
 		Runtime(const Runtime& arg) = delete;
 		Runtime& operator=(const Runtime& arg) = delete;
-		Runtime(Ports& ports, ResourceManager& resources, const Config& cfg, const BindingProfile& profile, std::shared_ptr<const CatalogSnapshot> catalog);
+		Runtime(Ports& ports, ResourceManager& resources, const Config& cfg, const BindingProfile& profile, std::shared_ptr<const CatalogSnapshot> catalog, uint64_t now = 0);
 		bool busy() const;
 		bool stopping() const;
 		bool resolved() const;

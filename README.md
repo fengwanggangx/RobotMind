@@ -1,6 +1,29 @@
-# RobotMind V0.0.8
+# RobotMind V0.0.9
 
 C++20 单进程虚拟身体与能力模型。设计基线见 [Device 与 Body](plan/RobotMind-V0.0.1.md)。原始配置和 Schema 统一保留在 [plan/V0.0.1](plan/V0.0.1)，无需复制到工作目录。技能执行仅作用于虚拟工作台，无真机驱动和硬件控制。
+
+## V0.0.9 仿真回归与冻结
+
+[详细设计](plan/RobotMind-V0.0.9.md) · [专项映射](tests/acceptance/cases.json) · [运行器](tests/acceptance/ScenarioRunner.cpp) · [验收脚本](tests/acceptance/check.py)
+
+在 x64 Developer PowerShell 仓库根目录执行。测试使用 Ninja、Python 3.9 以上及其标准库。关闭 BUILD_TESTING 时无需 Python。使用新目录，给两个构建和报告预留约 2 GB。
+
+```powershell
+$run = Join-Path $env:TEMP ("RobotMind-" + [guid]::NewGuid().ToString("N"))
+foreach ($mode in "Debug", "Release") {
+    $dir = Join-Path $run $mode
+    cmake -S . -B $dir -G Ninja "-DCMAKE_BUILD_TYPE=$mode" -DBUILD_TESTING=ON
+    if ($LASTEXITCODE) { throw "$mode configure" }
+    cmake --build $dir -j 3
+    if ($LASTEXITCODE) { throw "$mode build" }
+    ctest --test-dir $dir -j 2 --output-on-failure --no-tests=error --output-junit results.xml
+}
+cmake "-Ddebug_dir=$run/Debug" "-Drelease_dir=$run/Release" "-Doutput=$run/report" -P tests/freezeAcceptance.cmake
+```
+
+每种配置保留原有 144 项，新增 28 项。用 `ctest --test-dir $dir -L M6 --output-on-failure` 单独排查 M6。完整汇总需要两个全量 results.xml 和对应 m6 证据目录，输出目录须尚不存在。检查 summary.md、coverage.json、comparisons.json 和 SHA256SUMS。重复诊断请另选目录，避免覆盖原始证据。报告含当前工作树的源码副本，分享前请核对范围。
+
+策略可用 `method_template` 指定已支持的动作模板，新 ID 的抓取与放置仍须按模板配对。换体重建执行器时传入当前虚拟时间。初次启动默认从 0 开始。
 
 ## 构建与测试
 

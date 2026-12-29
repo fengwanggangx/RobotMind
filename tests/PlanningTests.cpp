@@ -5,6 +5,12 @@ namespace robotmind::demo
 	using namespace planning;
 	using task::View;
 
+	void require(bool passed, const std::string& label)
+	{
+		world::input::require(passed, label);
+		std::cout << "PASS " << label << "\n";
+	}
+
 	std::string replace(std::string s, const std::string& from, const std::string& to)
 	{
 		s.replace(s.find(from), from.size(), to);
@@ -176,6 +182,22 @@ namespace robotmind::demo
 			frame.m_catalog = catalog;
 			Plan plan = solve(goal, frame);
 			require(container::with(plan.m_reasons, std::string("CYCLIC_DEPENDENCY")) && plan.m_nodes < 128, "cycle");
+			const Condition& holding = catalog->m_skills.at("PickUp").m_effects.front();
+			require("Holding" == holding.m_op, "holding fixture");
+			locate.m_pre = { holding };
+			Plan loop = solve(goal, frame);
+			require(loop.m_steps.empty() && loop.m_nodes < 128 && container::with(loop.m_reasons, std::string("CYCLIC_DEPENDENCY")), "locate requires pick requires locate");
+			SkillSpec& cyclic = catalog->m_skills.emplace("CyclicLocate", locate).first->second;
+			cyclic.m_id = "CyclicLocate";
+			StrategySpec& cyclicMethod = catalog->m_strategies.emplace("CyclicVisual", catalog->m_strategies.at("VisualLocate")).first->second;
+			cyclicMethod.m_id = "CyclicVisual";
+			cyclicMethod.m_skill = cyclic.m_id;
+			catalog->m_methods[cyclic.m_id] = { cyclicMethod.m_id };
+			auto& producers = catalog->m_index.at({ "Located", false, { "Object" } });
+			producers.insert(producers.begin(), SkillMatch{ cyclic.m_id, { "o" } });
+			locate.m_pre.clear();
+			Plan recovered = solve(goal, frame);
+			require("READY" == recovered.m_status && 3 == recovered.m_steps.size() && "VisualLocate" == recovered.m_methods.front() && r.m_station.m_calls.empty(), "acyclic alternative");
 			break;
 		}
 		case 20: {
@@ -232,8 +254,9 @@ namespace robotmind::demo
 			break;
 		}
 		case 25: {
-			r.m_station.m_lose_before = true;
+			r.m_station.m_disconnect_after_bind = &r.m_runtime.log();
 			success();
+			require(nullptr == r.m_station.m_disconnect_after_bind && 3 == r.events("BIND"), "bind, rebind and place");
 			require(1 == r.count("vacuum.on") && 0 == r.count("jaw.open") && 0 == tasks.get("t1")->m_replans, "rebind");
 			break;
 		}

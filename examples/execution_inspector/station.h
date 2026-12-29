@@ -23,7 +23,7 @@ namespace robotmind::demo
 		Pose m_pose;
 		std::string m_attached;
 		bool m_source{ true }, m_pad{}, m_ready{ true }, m_identity{ true }, m_frozen{}, m_missing{}, m_renew{ true }, m_stopped{}, m_drop{};
-		uint64_t m_seq{}, m_round{}, m_body_seq{ 1 }, m_ttl{}, m_stop{}, m_frames{}, m_last_sample{};
+		uint64_t m_seq{}, m_round{}, m_body_seq{ 1 }, m_ttl{}, m_stop{}, m_last_sample{};
 		std::optional<Command> m_work;
 		uint64_t m_effect_at{ UINT64_MAX };
 		std::map<uint64_t, Events> m_queue;
@@ -59,9 +59,10 @@ namespace robotmind::demo
 		std::vector<ImpactToken> m_tokens;
 		std::vector<VerificationWindow> m_windows;
 		size_t m_cancels{}, m_stops{};
-		bool m_disable_refresh{}, m_no_ack{}, m_no_renew{}, m_lose_before{};
+		bool m_disable_refresh{}, m_no_ack{}, m_no_renew{};
+		const std::vector<Record>* m_disconnect_after_bind{};
 
-		Station(Fixture& fixture, const Config& cfg);
+		Station(Fixture& fixture, const Config& cfg, uint64_t now = 0);
 		void relocate(const std::string& surface, uint64_t now);
 		void inject(uint64_t at, Events&& events);
 	};

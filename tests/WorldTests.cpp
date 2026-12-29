@@ -17,6 +17,7 @@ namespace
 		{
 			throw std::runtime_error("Assertion at " + std::to_string(at.line()));
 		}
+		std::cout << "PASS W line " << at.line() << "\n";
 	}
 
 	template <class T>

@@ -2,7 +2,7 @@
 
 namespace robotmind::demo
 {
-	Station::Station(Fixture& fixture, const Config& cfg) : m_fixture(fixture), m_body(checked(fixture.m_model.connect("body", 1))), m_pose{ { 0.31, 0, 0.1 }, { 0, 0, 0, 1 }, fixture.m_profile.m_frame, fixture.m_profile.m_calibration }, m_source(fixture.m_case.m_supported), m_ttl(std::min(cfg.m_ttl, fixture.m_config.m_sources.at("sensor").m_max_ttl))
+	Station::Station(Fixture& fixture, const Config& cfg, uint64_t now) : m_fixture(fixture), m_body(checked(fixture.m_model.connect("body", 1))), m_pose{ { 0.31, 0, 0.1 }, { 0, 0, 0, 1 }, fixture.m_profile.m_frame, fixture.m_profile.m_calibration }, m_source(fixture.m_case.m_supported), m_ttl(std::min(cfg.m_ttl, fixture.m_config.m_sources.at("sensor").m_max_ttl))
 	{
 		const Scenario& scene = fixture.m_case;
 		m_authority = { "operator", "t1", scene.m_object, {}, { "delivery" }, 1 };
@@ -20,7 +20,7 @@ namespace robotmind::demo
 		}
 		m_scene.apply({ { "graspable" }, scene.m_jaw });
 		m_scene.apply({ { "suctionable" }, scene.m_cup });
-		ObservationBatch initial = sample(0);
+		ObservationBatch initial = sample(now);
 		if (!scene.m_pose)
 		{
 			container::remove_at(initial.m_items, [](const Observation& obs)
@@ -28,7 +28,7 @@ namespace robotmind::demo
 				return "pose" == obs.m_key.m_symbol;
 			});
 		}
-		require(submit(initial, 0), "initial");
+		require(submit(initial, now), "initial");
 	}
 
 	void Station::relocate(const std::string& surface, uint64_t now)
@@ -132,8 +132,10 @@ namespace robotmind::demo
 
 	ResolutionFrame Station::frame(uint64_t now)
 	{
-		if (2 == ++m_frames && m_lose_before)
+		if (nullptr != m_disconnect_after_bind && !m_disconnect_after_bind->empty() && "ACQUIRED" == m_disconnect_after_bind->back().m_type)
 		{
+			require(m_calls.empty(), "late disconnect injection");
+			m_disconnect_after_bind = nullptr;
 			disconnect(now);
 		}
 		return checked(m_fixture.m_runtime.captureResolutionFrame(now));
