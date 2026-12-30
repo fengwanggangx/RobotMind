@@ -39,16 +39,16 @@ nav li li a{line-height:1.55}main{overflow-wrap:anywhere}main h1{color:#10364a}t
 </li></ul>
 </nav><main>
 <h1 id="top">RobotMind V0.2｜只读感知接入与跨 Provider 验证开发计划</h1>
-<p><strong>计划稿 · 待实施 · 软件基线 <code>v0.1.0</code> · 架构基线 V1.0</strong></p>
+<p><strong>定稿 · 待实施 · 软件基线 <code>v0.1.0</code> · 架构基线 V1.0</strong></p>
 <p><a href="RobotMind-V1.0.html">总体架构</a> · <a href="RobotMind-V0.1-freeze-reassessment.md">V0.1 冻结复审</a> · <a href="RobotMind-V0.0.9.html">M6 验收设计</a> · <a href="../README.md">构建与复现</a></p>
 <p><strong>本版要回答的问题</strong>　保持任务、技能和策略不变，把身体 D 的相机从仿真换成外部帧源，RobotMind 能否依据实际输入定位指定水瓶，并在证据不足时拒绝给出成功结论？</p>
-<p><strong>建议路线</strong>　先让同一套定位程序读取可重复播放的 RGB-D 帧，再接一台只读相机。保留 A–D 的全部仿真能力。离线版本可以独立验收，只有完成相机实测并通过对照，才能声明该设备已接入。本文中的排期、接口增量和新指标均为建议，尚无 V0.2 实测结果。</p>
+<p><strong>实施路线</strong>　先让同一套定位程序读取可重复播放的 RGB-D 帧，再接一台只读相机。保留 A–D 的全部仿真能力。离线版本可以独立验收，只有完成相机实测并通过对照，才能声明该设备已接入。本文以 <code>RobotMind-V0.2.md</code> 为唯一权威版本；排期与实测阈值在首轮拆分或实机条件确认后按需修订，尚无 V0.2 实测结果。</p>
 <h2 id="s1">1. 从冻结版本出发</h2>
 <h3 id="s1-1">1.1 基线与约束</h3>
 <table><thead><tr><th scope="col">依据</th><th scope="col">对 V0.2 的约束</th></tr></thead><tbody>
 <tr><td><a href="../README.md">README</a> 标注的冻结标签 <code>V0.1</code>，提交 <code>4a5f76c</code></td><td>保留首次冻结历程。复审报告中的候选摘要对应当时的输入，不能代替后续标签的源码摘要</td></tr>
-<tr><td>含审核修复的标签 <code>v0.1.0</code>，提交 <code>ab8473a</code>，工程版本 <code>0.1.0</code></td><td>以此为开发和回归对照起点，保留策略与阶段模板解耦、运行循环和依赖检查修复。两个标签均保持不变</td></tr>
-<tr><td><a href="RobotMind-V1.0.html">总体架构 §1–5、§11、§13</a></td><td>延续 C++20、单进程、一个活动身体、单执行任务、单物体、固定工作台和串行决策。首个实机试验只替换一个 Provider，用相同契约对照</td></tr>
+<tr><td>含审核修复的标签 <code>v0.1.0</code>，提交 <code>ab8473a</code>，工程版本 <code>0.1.0</code></td><td>以此为开发和回归对照起点，保留策略与阶段模板解耦、运行循环和依赖检查修复。已在独立目录完成 Debug/Release 各 173 项、<code>freezeAcceptance.cmake</code> 与 <code>verify_freeze.py</code> 6 项反例归档。两个标签均保持不变</td></tr>
+<tr><td><a href="RobotMind-V1.0.html">总体架构 §1–5、§11、§13</a></td><td>延续 C++20、单进程、一个活动身体、单执行任务、单物体、固定工作台和串行决策。默认构建与离线验收面向 Windows x64 + MSVC + Ninja；若 W5 实机试验涉及 Linux，须先完成全仓 <code>_Ty*</code> 保留标识符清理（V0.1 审核遗留项 P3-7）及 Linux 173 项回归验证。首个实机试验只替换一个 Provider，用相同契约对照</td></tr>
 <tr><td><a href="RobotMind-V0.0.5.html">世界模型</a>、<a href="RobotMind-V0.0.6.html">技能与策略</a>、<a href="RobotMind-V0.0.7.html">执行</a>、<a href="RobotMind-V0.0.8.html">规划</a></td><td>事实由 WorldModel 生成。当前步骤绑定、授权、租约、派发、验证与任务终态复核继续走原路径</td></tr>
 </tbody></table>
 <p>V0.1 已完成 M1–M6。历史记录为 Debug、Release 各 173 项，含 144 项历史回归、P44 和 28 项 M6 测试。16 格交付矩阵有 7 格成功、9 格预期拒绝。T01–T24、X1/X2、回放比较、依赖与验收器反例继续保留。启动开发时在新目录重建对照，不能把历史通过数直接填入新报告。</p>
@@ -77,11 +77,11 @@ nav li li a{line-height:1.55}main{overflow-wrap:anywhere}main h1{color:#10364a}t
 <tr><td><a href="../include/robotmind/provider/provider.h">IProvider</a>、<a href="../src/adapters/sim/provider.cpp">仿真装配</a></td><td>管理准备、自检状态、能力声明与退出。声明能力尚不足以执行外部采集</td><td>保留生命周期接口，在装配层把注册实例及代次映射至实际执行端点。缺端点或契约不匹配拒绝激活</td></tr>
 <tr><td><a href="../include/robotmind/execution/runtime.h">execution::Ports</a>、<a href="../examples/execution_inspector/station.cpp">Station</a></td><td>Station 集中处理时钟、故障、设备和仿真世界。<code>capture</code> 直接采样为观测批次，<code>observe</code> 返回已有批次</td><td>先抽取采集和识别路由，保留仿真端点及原时序。外部装配独立实现初始化、刷新、取消与退出，不调用 Station 的真值采样</td></tr>
 <tr><td><a href="../src/capability/catalog.cpp">能力契约</a>、<a href="../src/safety/dispatcher.cpp">派发检查</a></td><td>已校验帧格式、来源、作用域、时间及观测输出</td><td>保持能力 1.0 输入输出，新增帧引用与实际缓冲区的归属检查。禁止依据最近收到的帧替代指定帧</td></tr>
-<tr><td><a href="../include/robotmind/ports/world.h">观察端口</a>、<a href="../src/world/model.cpp">世界模型</a></td><td>已支持来源、代次、批次、时效、坐标和撤销</td><td>增加 D 专用来源与标定配置，工具列表为空。健康来源只报 <code>ready</code>，视觉来源只报定位所需通道，不伪造持物或空手证据</td></tr>
+<tr><td><a href="../include/robotmind/ports/world.h">观察端口</a>、<a href="../src/world/model.cpp">世界模型</a></td><td>已支持来源、代次、批次、时效、坐标和撤销</td><td>在 <code>configs/perception/world-d.json</code> 增加 D 专用来源与标定配置（不改动原 <code>configs/world.json</code>），工具列表为空（沿用现有 <code>Runtime::free</code> / <code>recover</code> 对空工具列表的处理），同步对齐 <code>BindingProfile::m_source</code>。健康来源只报 <code>ready</code>，视觉来源只报定位所需通道，不伪造持物或空手证据</td></tr>
 <tr><td><a href="../examples/task_inspector/main.cpp">任务入口</a>、<a href="../tests/acceptance/check.py">验收器</a></td><td>已有结构化任务、事件与两轮回放</td><td>新增独立的感知检查器及离线判定器，复用任务和执行内核。原命令行、默认配置和 M6 输出保持兼容</td></tr>
 </tbody></table>
-<p>建议把端点接口放在 <code>include/robotmind/ports/</code>，文件帧源、标记识别和可选设备桥接分别放在 <code>src/adapters/</code> 下。装配与演示放在 <code>examples/perception_inspector/</code>，新增配置和测试分别归入 <code>configs/perception/</code>、<code>tests/perception/</code>。目录均为拟新增落点。</p>
-<p>核心继续依赖领域类型与抽象端口。帧解码、相机 SDK、标记算法、文件系统和现场时钟留在适配器或装配层。用端口替身、源文件包含关系、实际编译依赖和链接目标检查边界。禁止在规划、解析、技能或执行代码中按身体型号、设备品牌或输入模式分支。</p>
+<p>端点接口放在 <code>include/robotmind/ports/</code>，文件帧源、标记识别和可选设备桥接分别放在 <code>src/adapters/</code> 下。装配与演示放在 <code>examples/perception_inspector/</code>，新增配置和测试分别归入 <code>configs/perception/</code>、<code>tests/perception/</code>。</p>
+<p>核心继续依赖领域类型与抽象端口。<code>include/robotmind/ports/</code> 已纳入 <code>tests/acceptance/check.py</code> 依赖检查，严禁包含 <code>robotmind/provider/</code>、<code>robotmind/device/</code> 或 <code>src/adapters/</code>；端点接口仅使用 <code>domain/</code> 与 <code>ports/</code> 中的类型（如 <code>InstanceHandle</code>、<code>Command</code>、<code>Reply</code>）。帧解码、相机 SDK、标记算法、文件系统和现场时钟留在适配器或装配层。用端口替身、源文件包含关系、实际编译依赖和链接目标检查边界。禁止在规划、解析、技能或执行代码中按身体型号、设备品牌或输入模式分支。</p>
 <h3 id="s3-2">3.2 分两步验证替换</h3>
 <table><thead><tr><th scope="col">运行模式</th><th scope="col">采集与识别</th><th scope="col">时间与证据用途</th></tr></thead><tbody>
 <tr><td><code>sim</code></td><td>现有模拟采集与模拟识别</td><td>虚拟时钟。证明拆分前后原矩阵、事件及故障处置一致</td></tr>
@@ -91,10 +91,11 @@ nav li li a{line-height:1.55}main{overflow-wrap:anywhere}main h1{color:#10364a}t
 <p>从 sim 到 replay 需要补齐帧载荷和识别实现。<strong>单 Provider 替换实验限定在 replay 与 live 之间</strong>。两者共用同一带设备适配的程序、身体、标定、视觉实现、技能、策略和请求。记录装配差异，业务能力只替换采集实现，测试环境分别记录连接参数与时钟来源。默认构建不链接设备 SDK，显式启用的设备构建也必须能跑离线用例。</p>
 <h3 id="s3-3">3.3 帧、时间与事实</h3>
 <ul>
+<li><strong>离线载荷与标记方案</strong>　离线主线（W2–W4）坚持零重型外部依赖，不引入需在线下载的 SDK。采用无压缩确定性 RGB-D 原始帧（PPM/PGM 或自定义二进制彩色 + 16-bit 深度）配 JSON 清单，以及纯 C++20 平面编码标记检测与基于深度反投影的 3D 刚体配准（Kabsch/SVD）。若后续确需引入轻量开源标记库（如 <code>apriltag</code>），须锁定版本、许可证并离线归档。</li>
 <li><strong>帧归属</strong>　沿用 <code>frame_id</code> 对应采集命令号的规则。帧存储按会话、身体、epoch、Provider 实例与代次、采集命令联合索引。另记原始帧序号和内容摘要。识别时校验任务、步骤、尝试及绑定关系。帧消费、超时、取消或撤销后释放引用，旧句柄不可再读。</li>
 <li><strong>标定与单位</strong>　清单包含格式、尺寸、深度比例、彩深对齐方式、内参、相机到工作台及标记到物体的变换与版本。输出使用 m、四元数 xyzw 和工作台坐标系。转换只执行一次。缺变换、深度无效、非有限数或版本不符时拒绝该位姿。</li>
-<li><strong>时间</strong>　回放按原始采样间隔映射到新会话，保留采集与到达的时间差。现场记录设备时间、主机接收时间、对齐方法及误差界。无法对齐、未来帧或时钟回退不可作为成功证据。禁止用处理完成时间刷新采样时间。</li>
-<li><strong>事实</strong>　只允许识别端输出候选。按同一帧原子提交身份与位姿，缺失项写明原因。标记不唯一时禁止按第一项猜测。定位验证要求采样晚于步骤起点，任务结案时证据仍有效。离线期望、SimWorld 和上次缓存均不得参与推导。</li>
+<li><strong>时间</strong>　明确区分 <code>Reply.m_sample</code>（端点回执时间戳，须满足 <code>Runtime::consume</code> 的 <code>cmd.m_at &lt;= ev.m_sample &lt;= m_now</code> 约束）与帧元数据 <code>frame.sample_time_ms</code>（图像曝光/采集时刻）。回放按原始采样间隔映射到新会话，保留采集与到达的时间差。现场记录设备时间、主机接收时间、对齐方法及误差界；<code>live</code> 模式下 <code>capture</code> 端点须丢弃命令发起前的旧缓冲帧，仅返回 <code>sample_time_ms &gt;= cmd.m_at</code> 的新帧。无法对齐、超误差界、未来帧或时钟回退不可作为成功证据。禁止用处理完成时间刷新采样时间。</li>
+<li><strong>事实与补采契约</strong>　只允许识别端输出候选。按同一帧原子提交身份与位姿，缺失项写明原因。标记不唯一时禁止按第一项猜测。合法采集但目标不可判定（遮挡、无标记、重复标记、深度无效）时，<code>scene.observe</code> 必须返回状态 <code>SUCCEEDED</code>、携带非空 <code>ObservationBatch</code>（其中 <code>pose</code>/<code>identity</code> 通过 <code>m_missing</code> 记录原因）与对应 <code>unknown_reasons</code>，由 <code>WorldModel::ingest</code> 接收并在 <code>submit_verify</code> / <code>evidence()</code> 阶段于剩余预算内触发 <code>SUPPLEMENT</code> 补采；仅帧损坏、句柄错配或越权时返回失败或空批次并立即终止。定位验证要求采样晚于步骤起点，任务结案时证据仍有效。离线期望、SimWorld 和上次缓存均不得参与推导。</li>
 <li><strong>预算</strong>　沿用 <a href="../configs/execution.json">执行配置</a>、<a href="../configs/strategies.json">策略阶段</a>和<a href="../configs/skills.json">技能期限</a>。默认采集 500 ms、识别 800 ms、定位 3000 ms，最多额外补观测 2 次。若沿用<a href="../configs/world.json">世界配置</a>的 600 ms 来源上限，有效期取它与执行上限 1000 ms 的较小值。采样后第 600 ms 即过期，即使识别阶段尚未超时也不能放行。</li>
 </ul>
 <h3 id="s3-4">3.4 异常与退出</h3>
@@ -106,12 +107,12 @@ nav li li a{line-height:1.55}main{overflow-wrap:anywhere}main h1{color:#10364a}t
 <tr><td>回调积压或队列满</td><td>有界队列向串行循环递交事件，采集线程无权写世界。溢出停止接收新动作并上报</td><td>控制事件不静默丢弃，主循环不阻塞等待设备</td></tr>
 </tbody></table>
 <h2 id="s4">4. 工作包与排期</h2>
-<p>以一名核心开发、测试随开发同步进行估算。离线主线约 20 个工作日。设备试验另估 5 个工作日，从设备、驱动和标定条件齐备后起算。首轮拆分完成后按实际差异修订估算。</p>
+<p>以一名核心开发、测试随开发同步进行估算。离线主线约 19 个工作日。设备试验另估 5 个工作日，从设备、驱动和标定条件齐备后起算。首轮拆分及标记算法选型完成后按实际差异修订估算。</p>
 <table><thead><tr><th scope="col">工作包</th><th scope="col">前置与工期</th><th scope="col">实施任务</th><th scope="col">退出条件</th></tr></thead><tbody>
-<tr><td>W0 冻结对照</td><td>起点，2 天</td><td>重建 <code>v0.1.0</code>，归档两种配置的测试、输入、事件和反例。锁定 D 定位、D 交付、C 搬盒及失联场景</td><td>能从独立目录复现基线，差异已解释。建立新增用例清单</td></tr>
+<tr><td>W0 冻结对照</td><td>起点，0.5–1 天</td><td>基于已归档的 <code>v0.1.0</code> 双配置基线，锁定 D 定位、D 交付、C 搬盒及失联场景的增量对照基准，建立 V0.2 新增用例清单</td><td>基线可从独立目录复现，差异已解释，新增用例与夹具清单已固化</td></tr>
 <tr><td>W1 分离端点</td><td>W0，4 天</td><td>先写 D 的行为对照测试，再抽取采集与识别边界，完成模拟端点和替身注入</td><td>仿真时序、调用、错误与证据一致。端点缺失时启动失败，旧测试全部保留</td></tr>
-<tr><td>W2 文件采集</td><td>W1，4 天</td><td>实现输入清单、帧缓存、时间映射、回放调度与故障注入。制作不含答案的可分发样本</td><td>文件采集通过契约与生命周期测试。错帧、错代次、过期和坏载荷均被检出</td></tr>
-<tr><td>W3 定位闭环</td><td>W2，5 天</td><td>接入标记识别、深度与坐标转换，完成 D 装配、观测提交、终态核验和检查器</td><td>同一请求跑通两位置及遮挡对照。证明可追溯，外部模式运动和工具启动均为零</td></tr>
+<tr><td>W2 文件采集</td><td>W1，4 天</td><td>实现输入清单、无压缩 RGB-D 帧缓存、时间映射、回放调度与故障注入。制作不含答案的可分发样本</td><td>文件采集通过契约与生命周期测试。错帧、错代次、过期和坏载荷均被检出</td></tr>
+<tr><td>W3 定位闭环</td><td>W2，5 天</td><td>先通过确定性合成夹具的标记识别与深度反投影 3D 配准精度单测，再完成 D 装配、带 <code>m_missing</code> 的补采契约、观测提交、终态核验和检查器</td><td>同一请求跑通两位置及遮挡对照。证明可追溯，外部模式运动和工具启动均为零</td></tr>
 <tr><td>W4 离线候选</td><td>W3，5 天</td><td>补齐异常、回放、依赖和验收器反例，完成双构建全量验证与复现说明</td><td>第 5 节离线必测项通过。形成独立候选，标明样本来源及设备验证状态</td></tr>
 <tr><td>W5 只读设备对照</td><td>W4 且设备就绪，5 天</td><td>增加一个设备采集适配器，自检、时钟对齐、采集、拔线与重连。对照同一批数据</td><td>第 5 节设备项通过，设备构建重跑离线回归。出具限定设备、标定和工况的结论</td></tr>
 </tbody></table>
@@ -133,7 +134,7 @@ nav li li a{line-height:1.55}main{overflow-wrap:anywhere}main h1{color:#10364a}t
 <tr><td>V02-01</td><td>D 无初始位姿，分别选 sim、replay</td><td>相同目标、技能、策略及采集后识别的顺序。两条路径均有新证据，replay 不访问模拟真值</td></tr>
 <tr><td>V02-02</td><td>同一标记在 A、B 两位置，位置相距至少 0.10 m</td><td>两次均成功，工作台位姿分别符合独立参考。替换期望值只能改变验收结论</td></tr>
 <tr><td>V02-03</td><td>标记缺失、错误、重复或深度失效</td><td>各分支不确认目标。持续异常有界失败，首次遮挡后恢复可在剩余预算内成功</td></tr>
-<tr><td>V02-04</td><td>采样后 599、600、601 ms 判定，另测未来帧与时钟回退</td><td>600 ms 来源上限下仅 599 ms 分支可通过时效检查。拒绝分支不得产生有效定位证明</td></tr>
+<tr><td>V02-04</td><td>判定时刻 <code>now - sample_time_ms</code> 为 599、600、601 ms（分别覆盖 <code>observe</code> 门禁与入库/复核路径），另测未来帧与时钟回退</td><td>600 ms 来源上限下仅 599 ms 分支可通过时效检查。拒绝分支不得产生有效定位证明</td></tr>
 <tr><td>V02-05</td><td>错相机、格式、标定、变换、深度单位或非法四元数</td><td>定位到具体配置或帧字段，错误位姿不进入可用事实</td></tr>
 <tr><td>V02-06</td><td>交换两条帧引用，重复或乱序提交，篡改观测时间或对象</td><td>不串帧、不重复推进、旧证据不覆盖新证据。批次与输出不一致时拒绝</td></tr>
 <tr><td>V02-07</td><td>拒绝采集、采集超时、识别超时、迟到成功</td><td>拒绝采集后无识别。迟到事件只留审计，终态不翻转，尝试和补采计数不超限</td></tr>
@@ -147,12 +148,12 @@ nav li li a{line-height:1.55}main{overflow-wrap:anywhere}main h1{color:#10364a}t
 <h3 id="s5-3">5.3 设备专项</h3>
 <table><thead><tr><th scope="col">编号</th><th scope="col">试验</th><th scope="col">通过条件</th></tr></thead><tbody>
 <tr><td>V02-H1</td><td>固定相机与工作台，将带标记的水瓶放在近、中、远三个已独立测量的位置，各执行 10 次独立定位</td><td>采集前登记有效视场、参考测量误差、允许位姿误差及最低成功率。逐次保存结果，按位置统计成功率、最大误差和时延，失败样本计入分母。未设标准时仅记录探索结果</td></tr>
-<tr><td>V02-H2</td><td>用同一识别器回放 H1 录制帧，保持标定和任务不变</td><td>按帧摘要关联，对比身份、位姿、有效性与原因。对齐相同输入及时间条件后无未解释差异，现场调度延迟另列</td></tr>
+<tr><td>V02-H2</td><td>用同一识别器回放 H1 录制帧，保持标定和任务不变，并复现录制时的 <code>t_recv - t_sample</code> 到达延迟轨迹</td><td>按帧摘要关联，对比身份、位姿、有效性与原因。对齐相同输入及时间条件后无未解释差异，现场调度延迟另列</td></tr>
 <tr><td>V02-H3</td><td>遮挡、断线、重连、取消、正常退出</td><td>无错误成功、无旧帧复用、无运动调用。重连前能力不可用，恢复后有新的自检、登记和采样证据</td></tr>
 </tbody></table>
 <h2 id="s6">6. 交付、冻结与回退</h2>
 <ol>
-<li><strong>保持原验收可信。</strong> <a href="../tests/acceptance/freeze.py">原汇总脚本</a>严格比较测试名称集合。W0 保存原始 173 项名单。V0.2 将新增测试登记为单独清单，使用全量 JUnit 核对两份名单的并集，再将原名单对应结果交给 M6 核验。缺项、重复、跳过、意外新增或失败均阻断离线候选。保留原始全量记录与筛选依据。</li>
+<li><strong>保持原验收可信。</strong> <a href="../tests/acceptance/freeze.py">原汇总脚本</a>严格比较 173 项测试名称集合。V0.2 <strong>不放宽也不修改原 <code>freeze.py</code> 的集合断言</strong>。W0 保存原始 173 项名单；V0.2 将新增测试登记为单独清单，由 V0.2 独立验收包装脚本先使用全量 JUnit 核对“原 173 项 ∪ V0.2 清单”的并集，再将原 173 项对应的筛选结果（或按标签单独运行的原基线 JUnit）交给未改动的 <code>freeze.py</code> 核验，从而同时保全 <code>verify_freeze.py</code> 6 项反例。缺项、重复、跳过、意外新增或失败均阻断离线候选。保留原始全量记录与筛选依据。</li>
 <li><strong>独立复现。</strong> 使用全新 Debug、Release 目录，按 README 的 CMake、Ninja 和 CTest 流程运行。原 M6 与新增离线场景各执行两轮，比较轮次及构建间结果。记录源码提交、工作树差异、工具链、配置、样本、标定、识别器版本和摘要。用归档输入在干净目录复做，不依赖开发机绝对路径或在线下载。</li>
 <li><strong>补齐数据归档。</strong> 原脚本只收录指定目录和后缀。新增清单显式覆盖帧文件、时间轨迹、独立期望和校验工具，核对漏收与篡改。每例保存请求、事件、端点记录、帧索引、观测、证明、终态与资源快照。日志只留受控引用，现场原始帧按授权单独保存。</li>
 <li><strong>分别给出结论。</strong> W4 通过后可形成 V0.2 离线候选。设备未到位写明“未执行”，实测未达标写明“未通过”。只有 W5 全部通过，才追加指定设备的只读验证结论。任何结果均不覆盖真实运动控制。拟交付 <code>plan/RobotMind-V0.2-acceptance.md</code>、更新后的运行说明与独立证据目录。</li>
