@@ -3,47 +3,6 @@
 
 namespace robotmind
 {
-	enum class Availability
-	{
-		Stale,
-		Unavailable,
-		Unknown,
-		Restricted,
-		Busy,
-		Available
-	};
-
-	struct InstanceKey
-	{
-		BodyId m_body_id;
-		uint64_t m_epoch;
-		std::string m_provider_id;
-		uint64_t m_generation;
-		std::string m_export_id;
-		bool operator==(const InstanceKey&) const = default;
-	};
-
-	struct LimitEvidence
-	{
-		std::string m_source, m_path;
-		uint64_t m_revision;
-		Range m_range;
-	};
-
-	struct EffectiveLimit
-	{
-		LimitSpec m_spec;
-		Range m_range;
-		bool m_known{ true };
-		std::vector<LimitEvidence> m_sources;
-	};
-
-	struct BoundDevice
-	{
-		DeviceRef m_ref;
-		NodeId m_node;
-	};
-
 	struct AssessmentContext
 	{
 		uint64_t m_session{ 0 }, m_now{ 0 };
@@ -51,32 +10,6 @@ namespace robotmind
 		std::optional<Body> m_body;
 		std::map<std::string, ProviderSnapshot> m_providers;
 		_TyServices m_services;
-	};
-
-	struct Reason
-	{
-		Availability m_status;
-		std::string m_role, m_id, m_code;
-		uint64_t m_revision;
-		auto operator<=>(const Reason&) const = default;
-	};
-
-	struct Assessment
-	{
-		InstanceKey m_key;
-		Availability m_status{ Availability::Available };
-		uint64_t m_body_revision{ 0 }, m_evaluated_at{ 0 };
-		std::optional<uint64_t> m_valid_until;
-		std::map<std::string, uint64_t> m_versions;
-		std::vector<Reason> m_reasons;
-	};
-
-	struct RequestAssessment
-	{
-		Assessment m_availability;
-		bool m_contract_match{ false }, m_input_valid{ false }, m_limit_match{ false }, m_eligible{ false };
-		std::vector<Error> m_errors;
-		bool m_limits_checked{ false };
 	};
 
 	class CapabilityInstance

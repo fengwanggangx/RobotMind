@@ -163,12 +163,12 @@ namespace
 	Decision run(Fixture& fixture, const StepRequest& req, const CombinationReport* pick = nullptr)
 	{
 		ResolutionContext ctx = fixture.context(pick);
-		Decision out = checked(StrategyResolver::bind(req, ctx));
+		Decision out = checked(ctx.m_resolver->bind(req, ctx));
 		emit(out.m_report);
-		require(!out.m_report.m_incomplete && ctx.m_world.m_revision == checked(fixture.m_model.snapshot(200)).m_revision && ctx.m_frame.snapshot() == fixture.m_runtime.snapshot(), "read-only resolution");
+		require(!out.m_report.m_incomplete && ctx.m_world.m_revision == checked(fixture.m_model.snapshot(200)).m_revision && ctx.m_frame->revision() == fixture.m_runtime.snapshot()->revision(), "read-only resolution");
 		if (out.m_bound.has_value())
 		{
-			require("VALID" == checked(StrategyResolver::revalidate(*out.m_bound, ctx)).m_status, "recheck");
+			require("VALID" == checked(ctx.m_resolver->revalidate(*out.m_bound, ctx)).m_status, "recheck");
 		}
 		return out;
 	}

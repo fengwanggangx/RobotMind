@@ -220,4 +220,21 @@ namespace robotmind
 			return getAs<T>(key);
 		}
 	};
+
+	struct DeviceRef
+	{
+		BodyId m_body_id;
+		uint64_t m_epoch{ 0 };
+		DeviceId m_device_id;
+	};
+
+	struct ValidationReport
+	{
+		std::vector<Error> m_errors, m_warnings;
+
+		bool valid() const
+		{
+			return m_errors.empty();
+		}
+	};
 }

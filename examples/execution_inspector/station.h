@@ -47,12 +47,17 @@ namespace robotmind::demo
 		void refresh(uint64_t now, bool held) override;
 		bool submit(const ObservationBatch& batch, uint64_t now) override;
 		WorldSnapshot snapshot(uint64_t now) override;
-		ResolutionFrame frame(uint64_t now) override;
+		_TyQuery frame(uint64_t now) override;
+		std::shared_ptr<const ResolutionPort> resolver() const override
+		{
+			return m_resolver;
+		}
 		ImpactToken invalidate(const Impact& impact, uint64_t now) override;
 		VerificationWindow open(const ImpactToken& token, uint64_t after, uint64_t deadline) override;
 		VerificationReport verify(const VerificationWindow& window, const Condition& post, const _TyBindings& args, uint64_t now) override;
 
 	public:
+		std::shared_ptr<const ResolutionPort> m_resolver{ std::make_shared<StrategyResolver>() };
 		Authority m_authority;
 		std::vector<Fault> m_script;
 		std::vector<Command> m_calls;

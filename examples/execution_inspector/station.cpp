@@ -130,7 +130,7 @@ namespace robotmind::demo
 		checked(m_fixture.m_runtime.withdrawProvider({ view.scope(), provider, view.providers().at(provider), view.structureRevision() }, now));
 	}
 
-	ResolutionFrame Station::frame(uint64_t now)
+	_TyQuery Station::frame(uint64_t now)
 	{
 		if (nullptr != m_disconnect_after_bind && !m_disconnect_after_bind->empty() && "ACQUIRED" == m_disconnect_after_bind->back().m_type)
 		{
@@ -138,7 +138,7 @@ namespace robotmind::demo
 			m_disconnect_after_bind = nullptr;
 			disconnect(now);
 		}
-		return checked(m_fixture.m_runtime.captureResolutionFrame(now));
+		return makeQuery(checked(m_fixture.m_runtime.captureResolutionFrame(now)));
 	}
 
 	ImpactToken Station::invalidate(const Impact& impact, uint64_t now)

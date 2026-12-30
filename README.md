@@ -1,8 +1,10 @@
-# RobotMind V0.0.9
+# RobotMind V0.1 仿真版
 
 C++20 单进程虚拟身体与能力模型。设计基线见 [Device 与 Body](plan/RobotMind-V0.0.1.md)。原始配置和 Schema 统一保留在 [plan/V0.0.1](plan/V0.0.1)，无需复制到工作目录。技能执行仅作用于虚拟工作台，无真机驱动和硬件控制。
 
-## V0.0.9 仿真回归与冻结
+## V0.1 仿真回归与冻结
+
+冻结标签为 `V0.1`，CMake 工程版本为 `0.1.0`。参见[冻结复审报告](plan/RobotMind-V0.1-freeze-reassessment.md)。
 
 [详细设计](plan/RobotMind-V0.0.9.md) · [专项映射](tests/acceptance/cases.json) · [运行器](tests/acceptance/ScenarioRunner.cpp) · [验收脚本](tests/acceptance/check.py)
 
@@ -21,9 +23,21 @@ foreach ($mode in "Debug", "Release") {
 cmake "-Ddebug_dir=$run/Debug" "-Drelease_dir=$run/Release" "-Doutput=$run/report" -P tests/freezeAcceptance.cmake
 ```
 
-每种配置保留原有 144 项，新增 28 项。用 `ctest --test-dir $dir -L M6 --output-on-failure` 单独排查 M6。完整汇总需要两个全量 results.xml 和对应 m6 证据目录，输出目录须尚不存在。检查 summary.md、coverage.json、comparisons.json 和 SHA256SUMS。重复诊断请另选目录，避免覆盖原始证据。报告含当前工作树的源码副本，分享前请核对范围。
+每种配置共 173 项，含原有 144 项、端口替身 P44 和 28 项 M6 验收。用 `ctest --test-dir $dir -L M6 --output-on-failure` 单独排查 M6。完整汇总需要两个全量 results.xml 和对应 m6 证据目录，输出目录须尚不存在。检查 summary.md、coverage.json、comparisons.json 和 SHA256SUMS。重复诊断请另选目录，避免覆盖原始证据。报告含当前工作树的源码副本，分享前请核对范围。
 
 策略可用 `method_template` 指定已支持的动作模板，新 ID 的抓取与放置仍须按模板配对。换体重建执行器时传入当前虚拟时间。初次启动默认从 0 开始。
+
+### V0.1 仿真冻结复审
+
+按[首次评审](plan/RobotMind-V0.1-freeze-review.md)复测时，继续从仓库根目录运行下列命令。脚本在临时副本上验证原样输入、合法会话改名及四种证据破坏，单独输出 results.json。
+
+```powershell
+python -B tests/acceptance/verify_freeze.py "$run/Debug" "$run/Release" "$run/controls"
+```
+
+核对 manifest.json 的 candidate 与 inputs.sha256 的 SHA-256。会话编号在新进程中重新生成，跨轮、跨构建比较采用同一场景各文件共用的会话映射。原始事件、端点和证明保留真实编号。T03 验证版本差异和缺失能力，T05 固定宽度复测载荷，T19 分开试验换体与重启。snapshot.json 中的 proofs 和 goal_proof 可核对采样时刻、截止时间与版本。
+
+装配时通过 [CapabilityQuery](include/robotmind/ports/capability.h) 读取能力快照，通过 [ResolutionPort](include/robotmind/ports/resolution.h) 注入策略查询、绑定和复验。原先直接调用静态 StrategyResolver 方法的调用方需改用实例方法。真实端口和替身示例分别见 [Station](examples/execution_inspector/station.h) 与 [P44](tests/PlanningTests.cpp)。
 
 ## 构建与测试
 

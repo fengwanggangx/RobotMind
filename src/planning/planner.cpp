@@ -116,21 +116,41 @@ namespace robotmind::planning
 		bool m_observe{}, m_satisfied{};
 		std::vector<Branch> m_visited;
 
-		bool supported(const SkillSpec& skill) const
+		bool supported(const SkillSpec& skill)
 		{
-			const auto& entries = m_frame.m_frame.snapshot()->entries();
+			const auto& entries = m_frame.m_frame->entries();
+			std::string mismatch;
 			for (const auto& id : m_frame.m_catalog->forSkill(skill.m_id, skill.m_version))
 			{
 				bool possible = true;
 				for (const auto& [role, minimum] : m_frame.m_catalog->m_strategies.at(id).m_roles)
 				{
-					if (!std::any_of(entries.begin(), entries.end(), [&](const auto& item)
+					bool compatible = false;
+					std::set<DefinitionKey> versions;
+					for (const auto& [key, cap] : entries)
 					{
-						return item.second.m_instance.getDefinitionKey().supports(minimum);
-					}))
+						const DefinitionKey& actual = cap.m_definition.getKey();
+						if (actual.supports(minimum))
+						{
+							compatible = true;
+							break;
+						}
+						if (actual.m_name == minimum.m_name)
+						{
+							versions.insert(actual);
+						}
+					}
+					if (!compatible)
 					{
 						possible = false;
-						break;
+						if (!versions.empty() && mismatch.empty())
+						{
+							mismatch = id + "." + role + " " + minimum.m_name + " required=" + std::to_string(minimum.m_major) + "." + std::to_string(minimum.m_minor);
+							for (const auto& version : versions)
+							{
+								mismatch += " available=" + std::to_string(version.m_major) + "." + std::to_string(version.m_minor);
+							}
+						}
 					}
 				}
 				if (possible)
@@ -138,6 +158,7 @@ namespace robotmind::planning
 					return true;
 				}
 			}
+			reject(mismatch.empty() ? "NO_CAPABILITY" : "VERSION_MISMATCH", mismatch);
 			return false;
 		}
 
@@ -193,9 +214,9 @@ namespace robotmind::planning
 			return result.value().m_root.m_truth;
 		}
 
-		void reject(const std::string& reason)
+		void reject(const std::string& reason, const std::string& detail = {})
 		{
-			m_result.m_reasons.push_back(reason);
+			m_result.m_reasons.push_back(detail.empty() ? reason : reason + " " + detail);
 			if (m_result.m_code.empty() || "NO_PLAN" == m_result.m_code || "CYCLIC_DEPENDENCY" == m_result.m_code)
 			{
 				m_result.m_code = reason;
@@ -209,7 +230,7 @@ namespace robotmind::planning
 			std::string method;
 			if (b.m_steps.empty())
 			{
-				Result<StrategyReport> result = StrategyResolver::probe(step, m_frame);
+				Result<StrategyReport> result = m_frame.m_resolver->probe(step, m_frame);
 				if (!result.ok())
 				{
 					reject(result.error().m_code);
@@ -227,7 +248,22 @@ namespace robotmind::planning
 						m_wait = step;
 					}
 					m_observe = m_observe || "NEED_OBSERVATION" == report.m_status;
-					reject(report.m_reason.empty() ? report.m_status : report.m_reason);
+					std::string detail;
+					if ("OUT_OF_RANGE" == report.m_reason)
+					{
+						for (const auto& row : report.m_combinations)
+						{
+							if (container::with(row.m_failures, report.m_reason))
+							{
+								detail += " " + row.m_strategy;
+								for (const auto& [key, value] : row.m_limits)
+								{
+									detail += " " + key + "=" + std::to_string(value);
+								}
+							}
+						}
+					}
+					reject(report.m_reason.empty() ? report.m_status : report.m_reason, detail.empty() ? detail : detail.substr(1));
 					return;
 				}
 				method = report.m_combinations.at(*report.m_selected).m_strategy;
@@ -244,10 +280,10 @@ namespace robotmind::planning
 					bool possible = true;
 					for (const auto& [role, minimum] : spec.m_roles)
 					{
-						const auto& entries = m_frame.m_frame.snapshot()->entries();
+						const auto& entries = m_frame.m_frame->entries();
 						possible = possible && std::any_of(entries.begin(), entries.end(), [&](const auto& item)
 						{
-							return item.second.m_instance.getDefinitionKey().supports(minimum);
+							return item.second.m_definition.getKey().supports(minimum);
 						});
 					}
 					for (const auto& condition : spec.m_applicable)
@@ -342,7 +378,6 @@ namespace robotmind::planning
 				const SkillSpec& skill = m_frame.m_catalog->m_skills.at(match.m_id);
 				if (!supported(skill))
 				{
-					reject("NO_CAPABILITY");
 					continue;
 				}
 				if ("LocateObject" != skill.m_id && !m_goal.m_motion)
@@ -514,6 +549,10 @@ namespace robotmind::planning
 
 	Planner::Planner(const Goal& goal, const ResolutionContext& frame, const Budget& budget, const std::string& task, uint64_t deadline) : m_search(std::make_unique<Search>(Search{ goal, frame, budget, task, deadline }))
 	{
+		if (nullptr == frame.m_frame || nullptr == frame.m_resolver)
+		{
+			throw Error("INVALID_CONFIG", "Missing resolution port");
+		}
 		Branch root;
 		root.m_stack.push_back({ ground(goal.m_condition, bindings(goal, frame.m_world)), {} });
 		std::map<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>, bool> seen;

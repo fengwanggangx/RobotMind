@@ -365,7 +365,7 @@ namespace robotmind::task
 		if (task.m_cursor < v.m_current.m_steps.size())
 		{
 			const StepRequest& step = v.m_current.m_steps[task.m_cursor];
-			Result<StrategyReport> probe = StrategyResolver::probe(step, frame);
+			Result<StrategyReport> probe = frame.m_resolver->probe(step, frame);
 			if (!probe.ok())
 			{
 				finish("FAILED", probe.error().m_code);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(RobotMind VERSION 0.0.9 LANGUAGES CXX)
+project(RobotMind VERSION 0.1.0 LANGUAGES CXX)
 if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja" AND CMAKE_CL_SHOWINCLUDES_PREFIX MATCHES "^娉ㄦ剰")
   set(CMAKE_CL_SHOWINCLUDES_PREFIX "注意: 包含文件:  ")
 endif()
@@ -20,7 +20,7 @@ target_sources(robotmind PRIVATE
   src/capability/definition.cpp src/capability/catalog.cpp
   src/capability/assembler.cpp src/capability/instance.cpp
   src/capability/index.cpp src/capability/registry.cpp
-  src/capability/resolver.cpp src/capability/selection.cpp
+  src/capability/resolver.cpp src/capability/selection.cpp src/capability/query.cpp
   src/capability/changes.cpp src/capability/runtime.cpp
   src/provider/provider.cpp src/adapters/sim/provider.cpp
   src/adapters/json/providers.cpp)
@@ -83,7 +83,7 @@ if(BUILD_TESTING)
     add_test(NAME m6_${name} COMMAND "${Python3_EXECUTABLE}" tests/acceptance/check.py "${CMAKE_BINARY_DIR}" ${name} "${CMAKE_CTEST_COMMAND}" "${CMAKE_MAKE_PROGRAM}")
     set_tests_properties(m6_${name} PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 180 LABELS M6)
   endforeach()
-  foreach(case_id RANGE 1 43)
+  foreach(case_id RANGE 1 44)
     if(case_id LESS 10)
       set(case_id "0${case_id}")
     endif()

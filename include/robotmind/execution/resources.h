@@ -1,5 +1,5 @@
 #pragma once
-#include <robotmind/strategy/resolver.h>
+#include <robotmind/ports/resolution.h>
 
 namespace robotmind::execution
 {

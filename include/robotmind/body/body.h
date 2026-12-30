@@ -42,16 +42,6 @@ namespace robotmind
 		PropertySet m_extensions;
 	};
 
-	struct ValidationReport
-	{
-		std::vector<Error> m_errors, m_warnings;
-
-		bool valid() const
-		{
-			return m_errors.empty();
-		}
-	};
-
 	class BodyValidator
 	{
 	public:

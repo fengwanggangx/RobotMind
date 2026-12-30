@@ -19,7 +19,12 @@ namespace robotmind::execution
 
 	ResolutionContext Runtime::context()
 	{
-		return { m_ports.frame(m_now), m_ports.snapshot(m_now), m_catalog, m_profile, m_resources.view(), m_carry };
+		ResolutionContext ctx{ m_ports.frame(m_now), m_ports.resolver(), m_ports.snapshot(m_now), m_catalog, m_profile, m_resources.view(), m_carry };
+		if (nullptr == ctx.m_frame || nullptr == ctx.m_resolver)
+		{
+			throw Error("INVALID_CONFIG", "Missing resolution port");
+		}
+		return ctx;
 	}
 
 	void Runtime::advance()
@@ -89,7 +94,7 @@ namespace robotmind::execution
 			req.m_args.erase("z");
 			req.m_args.try_emplace("r", EntityRef{ "Body", m_profile.m_scope.m_body_id.m_value });
 		}
-		Decision out = take(StrategyResolver::bind(req, ctx));
+		Decision out = take(ctx.m_resolver->bind(req, ctx));
 		const StrategyReport& report = out.m_report;
 		audit("BIND", { { "status", report.m_status }, { "reason", report.m_reason }, { "world", std::to_string(report.m_world_revision) }, { "registry", std::to_string(report.m_registry_revision) } });
 		for (const auto& row : report.m_combinations)
@@ -149,7 +154,7 @@ namespace robotmind::execution
 	{
 		ResolutionContext ctx = context();
 		ctx.m_resources = take(m_resources.project(*m_step, binding().m_acquire));
-		RecheckReport result = take(StrategyResolver::revalidate(*m_bound, ctx));
+		RecheckReport result = take(ctx.m_resolver->revalidate(*m_bound, ctx));
 		audit("RECHECK", { { "status", result.m_status } });
 		if ("VALID" != result.m_status)
 		{
@@ -280,7 +285,12 @@ namespace robotmind::execution
 			}
 			passed = "VERIFIED" == proof.m_status;
 			bool contradicted = "CONTRADICTED" == proof.m_status;
-			m_active->m_result.m_proof = std::move(proof);
+			StepResult& result = m_active->m_result;
+			result.m_verified_step = request().m_step;
+			result.m_verified_world = view.m_revision;
+			result.m_after = locate ? m_started : m_window->m_after;
+			result.m_deadline = locate ? m_end : m_window->m_deadline;
+			result.m_proof = std::move(proof);
 			if (contradicted)
 			{
 				fail("POST_FAILED");

@@ -1,6 +1,7 @@
 #include "worldJson.h"
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
+#include <robotmind/capability/resolver.h>
 #include <robotmind/strategy/resolver.h>
 
 namespace robotmind::strategy

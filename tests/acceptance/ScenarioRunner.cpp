@@ -1,7 +1,133 @@
 #include "emit.h"
+#include <robotmind/common/numeric.h>
 
 namespace robotmind::demo
 {
+	using _TyWriter = rapidjson::Writer<rapidjson::StringBuffer>;
+
+	void sources(_TyWriter& out, const Explanation& node)
+	{
+		for (const auto& ev : node.m_evidence)
+		{
+			out.StartObject();
+			out.Key("predicate");
+			out.String(node.m_op.c_str());
+			out.Key("channel");
+			out.String(ev.m_key.m_symbol.c_str());
+			out.Key("source");
+			out.String(ev.m_source.c_str());
+			out.Key("generation");
+			out.Uint64(ev.m_generation);
+			out.Key("seq");
+			out.Uint64(ev.m_seq);
+			out.Key("index");
+			out.Uint64(ev.m_index);
+			out.Key("sample");
+			out.Uint64(ev.m_sample);
+			out.Key("until");
+			out.Uint64(ev.m_until);
+			out.Key("reason");
+			out.String(ev.m_reason.c_str());
+			out.EndObject();
+		}
+		for (const auto& child : node.m_children)
+		{
+			sources(out, child);
+		}
+	}
+
+	void evaluation(_TyWriter& out, const Evaluation& value)
+	{
+		out.Key("session_id");
+		out.Uint64(value.m_dependencies.m_scope.m_session);
+		out.Key("epoch");
+		out.Uint64(value.m_dependencies.m_scope.m_epoch);
+		out.Key("time_ms");
+		out.Uint64(value.m_now);
+		out.Key("true");
+		out.Bool(Truth::True == value.m_root.m_truth);
+		out.Key("versions");
+		out.StartObject();
+		for (const auto& [key, version] : value.m_dependencies.m_versions)
+		{
+			std::string name = "fact/" + key.m_symbol + "/" + key.m_id;
+			out.Key(name.c_str());
+			out.Uint64(version);
+		}
+		out.EndObject();
+		out.Key("sources");
+		out.StartArray();
+		sources(out, value.m_root);
+		out.EndArray();
+	}
+
+	void proofs(_TyWriter& out, const task::View& view)
+	{
+		out.Key("proofs");
+		out.StartArray();
+		for (const auto& result : view.m_history)
+		{
+			if ("SUCCEEDED" != result.m_state)
+			{
+				continue;
+			}
+			require(result.m_proof.has_value() && "VERIFIED" == result.m_proof->m_status, "missing postcondition");
+			const auto vIter = std::find_if(view.m_events.begin(), view.m_events.end(), [&](const task::Event& ev)
+			{
+				return "STEP_SUBMITTED" == ev.m_type && result.m_verified_step == ev.m_step;
+			});
+			require(view.m_events.end() != vIter, "unowned step");
+			out.StartObject();
+			out.Key("task_id");
+			out.String(view.m_id.c_str());
+			out.Key("plan_id");
+			out.Uint64(vIter->m_plan);
+			out.Key("step_id");
+			out.String(result.m_verified_step.c_str());
+			out.Key("attempt_id");
+			out.Uint64(result.m_attempt);
+			out.Key("world");
+			out.Uint64(result.m_verified_world);
+			out.Key("after");
+			out.Uint64(result.m_after);
+			out.Key("deadline");
+			out.Uint64(result.m_deadline);
+			evaluation(out, result.m_proof->m_evaluation);
+			out.EndObject();
+		}
+		out.EndArray();
+		if ("SUCCEEDED" == view.m_state)
+		{
+			out.Key("goal_proof");
+			out.StartObject();
+			evaluation(out, view.m_goal);
+			out.EndObject();
+		}
+	}
+
+	void restartTest(const std::string& previous)
+	{
+		uint64_t old = 0;
+		require(utility::to_number(previous, old) && 0 != old, "old session");
+		Session session(scenario("robot_c", "box"));
+		Run& run = session.m_run;
+		Fixture& f = run.m_fixture;
+		WorldScope scope = f.m_scope;
+		require(scope.m_session != old && 1 == scope.m_epoch, "session reused");
+		scope.m_session = old;
+		uint64_t before = checked(f.m_model.snapshot(0)).m_revision;
+		Result<uint64_t> stale = f.m_sensor->ingest({ scope, 900, 0, 500, { { { "identity" }, false } } }, 0);
+		require(!stale.ok() && "SCOPE_MISMATCH" == stale.error().m_code && before == checked(f.m_model.snapshot(0)).m_revision, "old observation");
+		require("SUCCEEDED" == session.run(delivery()).m_state, "new delivery");
+		size_t count = run.m_station.m_calls.size();
+		Command cmd = run.m_station.m_calls.front();
+		require("SUCCEEDED" == checked(run.m_runtime.replay(cmd)), "current command");
+		cmd.m_identity.m_endpoint.m_scope.m_session = old;
+		Result<std::string> rejected = run.m_runtime.replay(cmd);
+		require(!rejected.ok() && "STALE_BINDING" == rejected.error().m_code && count == run.m_station.m_calls.size(), "old session command");
+		std::cout << scope.m_session << " " << f.m_scope.m_session << " " << scope.m_epoch << " " << before << " " << count << " SCOPE_MISMATCH STALE_BINDING SUCCEEDED\n";
+	}
+
 	void switchTest()
 	{
 		Run run(scenario("robot_c", "box"));
@@ -21,7 +147,10 @@ namespace robotmind::demo
 			std::cout << id.m_value << " " << scope.m_session << " " << scope.m_epoch << "\n";
 		}
 		f.m_sensor = checked(f.m_model.connect("sensor", 1));
+		uint64_t revision = checked(f.m_model.snapshot(now)).m_revision;
 		require(!f.m_sensor->ingest({ old, 900, now, 500, { { { "identity" }, false } } }, now).ok(), "old batch");
+		require(revision == checked(f.m_model.snapshot(now)).m_revision, "stale world change");
+		std::cout << "unchanged " << revision << " rejected_seq 900\n";
 		std::unique_ptr<ObservationPort> body = checked(f.m_model.connect("body", 1));
 		checked(body->ingest({ f.m_scope, 1, now, 500, { { { "ready" }, true } } }, now));
 		ResolutionFrame frame = checked(f.m_runtime.captureResolutionFrame(now));
@@ -59,7 +188,7 @@ namespace robotmind::demo
 				bad.insert(pos, "\"" + std::string(key) + "\":1,");
 				Result<std::string> result = s.m_tasks.submit(bad, "same");
 				require(!result.ok() && !s.m_tasks.busy() && s.m_run.m_station.m_calls.empty(), "accepted invalid");
-				std::cout << result.error().m_code << " " << result.error().m_path << " " << key << "\n";
+				std::cout << result.error().m_code << " " << result.error().m_path << " " << key << " calls=" << s.m_run.m_station.m_calls.size() << "\n";
 			}
 		}
 		require("SUCCEEDED" == s.run(input, "same").m_state, "occupied");
@@ -165,12 +294,23 @@ namespace robotmind::demo
 			out.EndArray();
 		}
 		out.EndArray();
+		proofs(out, view);
 		out.Key("calls");
 		out.StartArray();
 		for (const auto& cmd : station.m_calls)
 		{
 			const Identity& identity = cmd.m_identity;
 			out.StartObject();
+			out.Key("session_id");
+			out.Uint64(identity.m_endpoint.m_scope.m_session);
+			out.Key("epoch");
+			out.Uint64(identity.m_endpoint.m_scope.m_epoch);
+			out.Key("task_id");
+			out.String(identity.m_task.c_str());
+			out.Key("attempt_id");
+			out.Uint64(identity.m_attempt);
+			out.Key("generation");
+			out.Uint64(identity.m_endpoint.m_key.m_generation);
 			out.Key("command_id");
 			out.Uint64(identity.m_id);
 			out.Key("operation");
@@ -218,7 +358,11 @@ int main(int argc, char** argv)
 	{
 		require(4 == argc, "scenario body object");
 		std::string name = argv[1];
-		if ("switch" == name)
+		if ("restart" == name)
+		{
+			restartTest(argv[2]);
+		}
+		else if ("switch" == name)
 		{
 			switchTest();
 		}

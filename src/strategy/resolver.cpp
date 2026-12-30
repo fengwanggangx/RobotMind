@@ -1,4 +1,4 @@
-#include "../world/geometry.h"
+#include <robotmind/domain/geometry.h>
 #include <robotmind/strategy/resolver.h>
 
 namespace robotmind::strategy
@@ -18,10 +18,10 @@ namespace robotmind::strategy
 		void validate(StepRequest& req, const ResolutionContext& ctx)
 		{
 			const WorldSnapshot& w = ctx.m_world;
-			check(nullptr != ctx.m_frame.snapshot(), "SCOPE_CHANGED", "registry");
-			const RegistrySnapshot& registry = *ctx.m_frame.snapshot();
+			check(nullptr != ctx.m_frame, "SCOPE_CHANGED", "registry");
+			const CapabilityQuery& registry = *ctx.m_frame;
 			const RegistryScope& scope = registry.scope();
-			check(nullptr != ctx.m_catalog && nullptr != w.m_config && nullptr != w.m_facts && ctx.m_frame.context().m_body.has_value(), "SCOPE_CHANGED", "context");
+			check(nullptr != ctx.m_catalog && nullptr != w.m_config && nullptr != w.m_facts && registry.ready(), "SCOPE_CHANGED", "context");
 			check(!req.m_id.empty() && !req.m_step.empty() && !req.m_task.empty(), "INVALID_ARGUMENT", "ids");
 			const auto mIter = ctx.m_catalog->m_skills.find(req.m_skill);
 			check(ctx.m_catalog->m_skills.end() != mIter, "UNKNOWN_SKILL", "skill_id");
@@ -30,7 +30,7 @@ namespace robotmind::strategy
 			check(w.m_now < req.m_deadline, "DEADLINE_EXCEEDED", "deadline_ms");
 			const WorldScope& s = w.m_scope;
 			const WorldConfig& cfg = *w.m_config;
-			check(RegistryMode::Ready == registry.mode() && scope == ctx.m_profile.m_scope && scope == ctx.m_resources.m_scope && scope.m_session == s.m_session && scope.m_body_id.m_value == s.m_body && scope.m_epoch == s.m_epoch && scope.m_config == s.m_config && s.m_revision == cfg.m_revision && ctx.m_frame.context().m_now == w.m_now, "SCOPE_CHANGED", "scope");
+			check(scope == ctx.m_profile.m_scope && scope == ctx.m_resources.m_scope && scope.m_session == s.m_session && scope.m_body_id.m_value == s.m_body && scope.m_epoch == s.m_epoch && scope.m_config == s.m_config && s.m_revision == cfg.m_revision && registry.now() == w.m_now, "SCOPE_CHANGED", "scope");
 			if ("LocateObject" == req.m_skill)
 			{
 				req.m_args.try_emplace("r", EntityRef{ "Body", s.m_body });
@@ -54,9 +54,9 @@ namespace robotmind::strategy
 			}
 		}
 
-		std::string device(const CapabilityInstance& instance, const std::string& role)
+		std::string device(const CapabilityView& instance, const std::string& role)
 		{
-			const auto& refs = instance.getDeviceRefs();
+			const auto& refs = instance.m_devices;
 			const auto mIter = refs.find(role);
 			return refs.end() == mIter ? "" : mIter->second.m_ref.m_device_id.m_value;
 		}
@@ -134,17 +134,16 @@ namespace robotmind::strategy
 				}
 			}
 
-			const CapabilityInstance& instance(const std::string& role) const
+			const CapabilityView& instance(const std::string& role) const
 			{
 				const InstanceHandle& handle = m_out.m_roles.at(role);
-				return m_ctx.m_frame.snapshot()->entries().at(handle.m_key).m_instance;
+				return m_ctx.m_frame->entries().at(handle.m_key);
 			}
 
 			void roleCheck(const std::string& role, const InstanceHandle& handle, const StrategySpec& spec, bool future)
 			{
-				const RegistryEntry& entry = m_ctx.m_frame.snapshot()->entries().at(handle.m_key);
-				const CapabilityInstance& cap = entry.m_instance;
-				const DefinitionKey& key = cap.getDefinitionKey();
+				const CapabilityView& entry = m_ctx.m_frame->entries().at(handle.m_key);
+				const DefinitionKey& key = entry.m_definition.getKey();
 				std::string label = future ? "release." + role : role;
 				m_out.m_versions[label] = key;
 				if (!key.supports(spec.m_roles.at(role)))
@@ -178,7 +177,7 @@ namespace robotmind::strategy
 				}
 				if (future)
 				{
-					for (const auto& [id, mode] : cap.getResourceClaims())
+					for (const auto& [id, mode] : entry.m_resources)
 					{
 						const auto record = m_ctx.m_resources.m_records.find(id);
 						if (m_ctx.m_resources.m_records.end() != record && std::any_of(record->second.begin(), record->second.end(), [mode](const Occupant& owner)
@@ -191,7 +190,7 @@ namespace robotmind::strategy
 					}
 					return;
 				}
-				for (const auto& [id, access] : cap.getResourceClaims())
+				for (const auto& [id, access] : entry.m_resources)
 				{
 					Access& mode = m_out.m_acquire[id];
 					mode = std::max(mode, access);
@@ -211,7 +210,7 @@ namespace robotmind::strategy
 				req.m_requirement.m_minimum = spec.m_roles.at(role);
 				req.m_requirement.m_args = std::move(args);
 				req.m_options.m_required = handle;
-				Result<ResolutionReport> report = CapabilityResolver::probe(m_ctx.m_frame, req, {});
+				Result<ResolutionReport> report = m_ctx.m_frame->probe(req);
 				bool matched = false;
 				if (report.ok())
 				{
@@ -244,11 +243,11 @@ namespace robotmind::strategy
 				const BindingProfile& p = m_ctx.m_profile;
 				const WorldConfig& cfg = *m_ctx.m_world.m_config;
 				const _TyRoles& roles = future ? m_out.m_witness : m_out.m_roles;
-				const _TyEntries& entries = m_ctx.m_frame.snapshot()->entries();
-				const CapabilityInstance& camera = entries.at(roles.at("capture").m_key).m_instance;
-				const CapabilityInstance& vision = entries.at(roles.at("observe").m_key).m_instance;
-				const CapabilityDefinition& capture = camera.getDefinition();
-				const CapabilityDefinition& observe = vision.getDefinition();
+				const _TyCapabilities& entries = m_ctx.m_frame->entries();
+				const CapabilityView& camera = entries.at(roles.at("capture").m_key);
+				const CapabilityView& vision = entries.at(roles.at("observe").m_key);
+				const CapabilityDefinition& capture = camera.m_definition;
+				const CapabilityDefinition& observe = vision.m_definition;
 				std::string prefix = future ? "release." : "";
 				const auto& outputs = capture.getOutputs();
 				const auto& inputs = observe.getInputs();
@@ -273,7 +272,7 @@ namespace robotmind::strategy
 				const auto source = cfg.m_sources.find(p.m_source);
 				if (cfg.m_sources.end() != source && !source->second.m_provider.empty())
 				{
-					const auto& providers = m_ctx.m_frame.snapshot()->providers();
+					const auto& providers = m_ctx.m_frame->providers();
 					const auto provider = providers.find(source->second.m_provider);
 					if (providers.end() == provider || provider->second != source->second.m_generation)
 					{
@@ -451,8 +450,8 @@ namespace robotmind::strategy
 				bool pick = "PickUp" == m_req.m_skill;
 				bool jaw = container::with(m_spec.m_roles, "open");
 				std::string grip = jaw ? "close" : "on", release = jaw ? "open" : "off", type = jaw ? "jaw" : "cup";
-				const CapabilityInstance& tool = instance(pick ? grip : release);
-				const CapabilityInstance& arm = instance("move");
+				const CapabilityView& tool = instance(pick ? grip : release);
+				const CapabilityView& arm = instance("move");
 				std::string id = device(tool, type);
 				const auto chainIter = p.m_chains.find(id);
 				if (p.m_chains.end() == chainIter)
@@ -467,18 +466,16 @@ namespace robotmind::strategy
 				{
 					issue("TCP_MISSING", id);
 				}
-				const Body& body = *m_ctx.m_frame.context().m_body;
-				Result<std::vector<NodeId>> path = body.getDevicePath(DeviceId{ id });
-				if (c.m_arm != device(arm, "arm") || !path.ok() || !container::with(path.value(), arm.getDeviceRefs().at("arm").m_node))
+				if (c.m_arm != device(arm, "arm") || !m_ctx.m_frame->onChain(DeviceId{ id }, arm.m_devices.at("arm").m_node))
 				{
 					issue("CHAIN_MISMATCH", id);
 				}
-				const CapabilityInstance* grasp = &tool;
-				const _TyEntries& entries = m_ctx.m_frame.snapshot()->entries();
+				const CapabilityView* grasp = &tool;
+				const _TyCapabilities& entries = m_ctx.m_frame->entries();
 				if (pick)
 				{
-					const CapabilityInstance& other = entries.at(m_out.m_witness.at(release).m_key).m_instance;
-					if (id != device(other, type) || other.getProviderRef() != tool.getProviderRef() || 2 != m_out.m_retain.size())
+					const CapabilityView& other = entries.at(m_out.m_witness.at(release).m_key);
+					if (id != device(other, type) || other.m_key.m_provider_id != tool.m_key.m_provider_id || 2 != m_out.m_retain.size())
 					{
 						issue("TOOL_MISMATCH", id);
 					}
@@ -515,17 +512,17 @@ namespace robotmind::strategy
 							return;
 						}
 					}
-					const RegistryEntry& original = entries.at(carry.m_roles.at(grip).m_key);
-					grasp = &original.m_instance;
+					const CapabilityView& original = entries.at(carry.m_roles.at(grip).m_key);
+					grasp = &original;
 					expire(original.m_assessment.m_valid_until);
-					if (Availability::Available != original.m_assessment.m_status || id != device(*grasp, type) || grasp->getProviderRef() != tool.getProviderRef() || grasp->getDefinitionKey().m_name != (jaw ? "jaw.close" : "vacuum.on"))
+					if (Availability::Available != original.m_assessment.m_status || id != device(*grasp, type) || grasp->m_key.m_provider_id != tool.m_key.m_provider_id || grasp->m_definition.getKey().m_name != (jaw ? "jaw.close" : "vacuum.on"))
 					{
 						issue("REQUIRED_BINDING_LOST", grip);
 					}
 				}
-				auto rating = [&](const CapabilityInstance& cap)
+				auto rating = [&](const CapabilityView& cap)
 				{
-					const auto& limits = cap.getLimits();
+					const auto& limits = cap.m_limits;
 					const auto mIter = limits.find("rated_payload_kg");
 					if (limits.end() == mIter || !mIter->second.m_known || !mIter->second.m_range.m_max.has_value())
 					{
@@ -570,13 +567,14 @@ namespace robotmind::strategy
 							m_out.m_limits["width_m"] = *width;
 							for (const std::string& role : std::vector<std::string>{ "open", "close" })
 							{
-								Result<EffectiveLimit> result = instance(role).getLimit("opening_m");
-								if (!result.ok() || !result.value().m_known)
+								const auto& limits = instance(role).m_limits;
+								const auto mIter = limits.find("opening_m");
+								if (limits.end() == mIter || !mIter->second.m_known)
 								{
 									issue("LIMIT_MISSING", role);
 									continue;
 								}
-								const Range& range = result.value().m_range;
+								const Range& range = mIter->second.m_range;
 								if (range.below(*width) || range.above(*width) || p.m_close > *width || p.m_open < *width)
 								{
 									issue("OUT_OF_RANGE", "Width");
@@ -793,9 +791,9 @@ namespace robotmind::strategy
 							continue;
 						}
 						Slot slot{ role, future, {} };
-						for (const auto& [key, entry] : m_ctx.m_frame.snapshot()->entries())
+						for (const auto& [key, entry] : m_ctx.m_frame->entries())
 						{
-							if (minimum.m_name != entry.m_instance.getDefinitionKey().m_name)
+							if (minimum.m_name != entry.m_definition.getKey().m_name)
 							{
 								continue;
 							}
@@ -840,9 +838,9 @@ namespace robotmind::strategy
 				validate(req, ctx);
 				StrategyReport report;
 				report.m_id = req.m_id;
-				report.m_scope = ctx.m_frame.snapshot()->scope();
+				report.m_scope = ctx.m_frame->scope();
 				report.m_now = ctx.m_world.m_now;
-				report.m_registry_revision = ctx.m_frame.snapshot()->revision();
+				report.m_registry_revision = ctx.m_frame->revision();
 				report.m_world_revision = ctx.m_world.m_revision;
 				report.m_skills_revision = ctx.m_catalog->m_skills_revision;
 				report.m_strategies_revision = ctx.m_catalog->m_strategies_revision;
@@ -863,7 +861,7 @@ namespace robotmind::strategy
 				decide(report);
 				if ("PlaceObject" == req.m_skill && ctx.m_carry.has_value() && "HELD" == ctx.m_carry->m_state && "NO_COMPATIBLE_BINDING" == report.m_status)
 				{
-					const _TyEntries& entries = ctx.m_frame.snapshot()->entries();
+					const _TyCapabilities& entries = ctx.m_frame->entries();
 					for (const auto& [role, handle] : ctx.m_carry->m_roles)
 					{
 						if ("capture" == role || "observe" == role)
@@ -887,12 +885,12 @@ namespace robotmind::strategy
 		}
 	}
 
-	Result<StrategyReport> StrategyResolver::probe(const StepRequest& req, const ResolutionContext& ctx)
+	Result<StrategyReport> StrategyResolver::probe(const StepRequest& req, const ResolutionContext& ctx) const
 	{
 		return resolve(req, ctx, nullptr);
 	}
 
-	Result<Decision> StrategyResolver::bind(const StepRequest& req, const ResolutionContext& ctx)
+	Result<Decision> StrategyResolver::bind(const StepRequest& req, const ResolutionContext& ctx) const
 	{
 		Result<StrategyReport> result = probe(req, ctx);
 		if (!result.ok())
@@ -903,12 +901,12 @@ namespace robotmind::strategy
 		const StrategyReport& report = out.m_report;
 		if (report.m_selected.has_value())
 		{
-			out.m_bound.emplace(req, report.m_combinations.at(*report.m_selected), ctx.m_catalog, ctx.m_carry, report.m_now, ctx.m_profile.m_revision, report.m_registry_revision, ctx.m_frame.snapshot()->structureRevision(), ctx.m_resources.m_revision);
+			out.m_bound.emplace(req, report.m_combinations.at(*report.m_selected), ctx.m_catalog, ctx.m_carry, report.m_now, ctx.m_profile.m_revision, report.m_registry_revision, ctx.m_frame->structureRevision(), ctx.m_resources.m_revision);
 		}
 		return out;
 	}
 
-	Result<RecheckReport> StrategyResolver::revalidate(const BoundStep& bound, const ResolutionContext& ctx)
+	Result<RecheckReport> StrategyResolver::revalidate(const BoundStep& bound, const ResolutionContext& ctx) const
 	{
 		const CombinationReport& original = bound.m_binding;
 		const WorldSnapshot& w = ctx.m_world;

@@ -1,5 +1,5 @@
 #include "../execution/internal.h"
-#include "../world/geometry.h"
+#include <robotmind/domain/geometry.h>
 
 namespace robotmind::execution
 {
@@ -99,13 +99,13 @@ namespace robotmind::execution
 		return 0 != m_auth.m_revision && req.m_task == m_auth.m_task && container::with(req.m_args, "o") && req.m_args.at("o").m_id == m_auth.m_object && (!req.m_destination.has_value() || container::with(m_auth.m_zones, req.m_destination->m_id)) && (!container::with(req.m_args, "z") || container::with(m_auth.m_zones, req.m_args.at("z").m_id));
 	}
 
-	bool Runtime::healthy(const ResolutionFrame& frame, const _TyRoles& roles) const
+	bool Runtime::healthy(const _TyQuery& frame, const _TyRoles& roles) const
 	{
-		const auto& entries = frame.snapshot()->entries();
+		const auto& entries = frame->entries();
 		for (const auto& [role, handle] : roles)
 		{
 			const auto mIter = entries.find(handle.m_key);
-			if (handle.m_scope != frame.snapshot()->scope() || entries.end() == mIter || Availability::Available != mIter->second.m_assessment.m_status)
+			if (handle.m_scope != frame->scope() || entries.end() == mIter || Availability::Available != mIter->second.m_assessment.m_status)
 			{
 				return false;
 			}
@@ -126,7 +126,7 @@ namespace robotmind::execution
 		return true;
 	}
 
-	std::string Runtime::gate(const Command& cmd, const ResolutionFrame& frame, const WorldSnapshot& view) const
+	std::string Runtime::gate(const Command& cmd, const _TyQuery& frame, const WorldSnapshot& view) const
 	{
 		const Identity& id = cmd.m_identity;
 		const CombinationReport& row = binding();
@@ -147,7 +147,7 @@ namespace robotmind::execution
 		{
 			return "REQUIRED_BINDING_LOST";
 		}
-		const CapabilityInstance& cap = frame.snapshot()->entries().at(id.m_endpoint.m_key).m_instance;
+		const CapabilityView& cap = frame->entries().at(id.m_endpoint.m_key);
 		for (const auto& lease : cmd.m_leases)
 		{
 			if (!m_resources.valid(lease) || lease.m_task != id.m_task)
@@ -155,7 +155,7 @@ namespace robotmind::execution
 				return "STALE_LEASE";
 			}
 		}
-		for (const auto& [key, mode] : cap.getResourceClaims())
+		for (const auto& [key, mode] : cap.m_resources)
 		{
 			bool covered = false;
 			for (const auto& lease : cmd.m_leases)
@@ -181,7 +181,7 @@ namespace robotmind::execution
 		probe.m_options.m_deadline = cmd.m_deadline;
 		probe.m_requirement.m_minimum = cmd.m_operation;
 		probe.m_requirement.m_args = cmd.m_args;
-		Result<ResolutionReport> result = CapabilityResolver::probe(frame, probe, {});
+		Result<ResolutionReport> result = frame->probe(probe);
 		if (!result.ok() || ResolutionStatus::Selected != result.value().m_status)
 		{
 			return "INVALID_ARGUMENT";
@@ -278,7 +278,7 @@ namespace robotmind::execution
 				std::get<_TyValues>(cmd.m_args.front().m_value.m_value).at("sample_time_ms").m_value = static_cast<int64_t>(m_now);
 			}
 		}
-		ResolutionFrame frame = m_ports.frame(m_now);
+		_TyQuery frame = m_ports.frame(m_now);
 		WorldSnapshot view = m_ports.snapshot(m_now);
 		std::string reason = gate(cmd, frame, view);
 		StageBudget& budget = stageBudget();
@@ -414,8 +414,8 @@ namespace robotmind::execution
 			halt("OUTCOME_UNKNOWN");
 			return;
 		}
-		ResolutionFrame frame = m_ports.frame(m_now);
-		const CapabilityDefinition& definition = frame.snapshot()->entries().at(ev.m_identity.m_endpoint.m_key).m_instance.getDefinition();
+		_TyQuery frame = m_ports.frame(m_now);
+		const CapabilityDefinition& definition = frame->entries().at(ev.m_identity.m_endpoint.m_key).m_definition;
 		Result<_TyValues> checked = definition.validateOutput(ev.m_output);
 		if (!checked.ok())
 		{

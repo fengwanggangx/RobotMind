@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from check import audit, compare, digest, normalize, read, require, write
+from check import audit, compare, digest, normalize, text_probe, read, require, write
 
 debug, release, output = map(Path, sys.argv[1:])
 output.mkdir(parents=True, exist_ok=False)
@@ -18,11 +18,12 @@ require(set(cases) == required and all(cases.values()), "invalid coverage manife
 required.update(["extension","matrix","architecture","selfcheck"])
 baseline = set("model simulate_a registry registry_demo resolver resolver_demo capabilities jaw_request world_delivery world_conflict world_acceptance strategy_acceptance execution_acceptance planning_acceptance".split())
 baseline.update("inspect_"+body for body in ("a","b","c","d","custom"))
-for prefix, n in (("P",43),("E",32),("S",22),("W",28)):
+for prefix, n in (("P",44),("E",32),("S",22),("W",28)):
     baseline.update(f"{prefix}{i:02}" for i in range(1,n+1))
 expected = baseline | {"m6_"+case for case in required}
 variants = {
-    "T15": {"before"}, "T16": {"lost"}, "T19": {"switch"}, "T24": {"invalid"},
+    "T03": {"version-A","version-C","version-D"}, "T05": {"mass-1.000","mass-1.001"},
+    "T15": {"before"}, "T16": {"lost"}, "T19": {"switch","restart"}, "T24": {"invalid"},
     "T23": {"before","lost","normal","locate","supplement","replan"},
     "matrix": {r+"."+obj for r in "ABCD" for obj in ("bottle","plate","box","heavy")},
     "extension": {"alternate","reverse","split","plate-before","plate-after","renamed","cost"},
@@ -37,6 +38,18 @@ def records(path):
 def verify_delivery(events, snap, variant):
     kinds = [e["event_type"] for e in events]
     require(all(e["scenario"] == variant for e in events), variant+" identity")
+    detail = " ".join(e["payload"].get("detail","") for e in events)
+    if variant in ("version-A","version-D","mass-1.001","A.heavy"):
+        reason = {"version-A":"VERSION_MISMATCH","version-D":"NO_CAPABILITY"}.get(variant,"OUT_OF_RANGE")
+        require(snap["state"] == "FAILED" and snap["reason"] == reason and not snap["calls"], variant)
+        if variant == "version-A":
+            require("JawPick.close jaw.close required=2.0 available=1.0" in detail, variant+" diagnostic")
+        if reason == "OUT_OF_RANGE":
+            actual = 30.0 if variant == "A.heavy" else 1.001
+            require(f"mass_kg={actual:.6f}" in detail and "limit_kg=1.000000" in detail, variant+" diagnostic")
+    if variant in ("version-C","mass-1.000"):
+        expected_methods = ["VacuumPick","VacuumPlace"] if variant == "version-C" else ["JawPick","JawPlace"]
+        require(snap["state"] == "SUCCEEDED" and snap["methods"] == expected_methods, variant)
     if variant == "before":
         plan = events[kinds.index("PLAN_PUBLISHED")]
         require("JawPick" in plan["payload"]["detail"], "failure injected before jaw proposal")
@@ -61,8 +74,8 @@ def verify_delivery(events, snap, variant):
                       "fact/Stable/delivery","fact/SupportedBy/delivery_pad"}, "incomplete goal")
     if "arm.move" not in {c["operation"] for c in snap["calls"]}:
         return
-    require([k for k in kinds if k in ("PENDING","HELD","CLEARED")] ==
-            ["PENDING","HELD","CLEARED"], "carry order")
+    require([k for k in kinds if k in ("PENDING","HELD","RELEASING","CLEARED")] ==
+            ["PENDING","HELD","RELEASING","CLEARED"], "carry order")
     held, cleared = [events[kinds.index(k)]["payload"]["lease"].split() for k in ("HELD","CLEARED")]
     require(held[0].split("@")[0] == cleared[0].split("@")[0] and held[1:] == cleared[1:],
             "changed carry lease")
@@ -76,9 +89,10 @@ def verify_delivery(events, snap, variant):
 
 def verify_round(folder):
     raw = folder/"raw.log"
-    if folder.parent.name in ("switch", "invalid"):
+    if folder.parent.name in ("switch", "invalid", "restart"):
         require(raw.stat().st_size > 0, str(raw))
-        return raw.read_bytes()
+        require(not (folder/"snapshot.json").read_bytes(), str(folder))
+        return text_probe(folder.parent.name,raw.read_bytes())
     events = records(raw)
     snap = read(folder/"snapshot.json")
     compare(events, records(folder/"events.jsonl"), str(raw))
@@ -87,7 +101,10 @@ def verify_round(folder):
     compare(snap["request"], read(folder/"inputs.json")["request"], str(raw))
     compare(dict(audit(events, snap)), read(folder/"counts.json"), str(raw))
     verify_delivery(events, snap, folder.parent.name)
-    return [normalize(events), snap]
+    return normalize(events, snap)
+
+
+canonical = {}
 
 
 def inspect(mode, directory):
@@ -119,11 +136,17 @@ def inspect(mode, directory):
         for variant in sorted(variants.get(case, set())):
             pair = [verify_round(folder/variant/f"round-{i}") for i in (1,2)]
             compare(*pair, case+"/"+variant)
+            canonical[mode,case,variant] = pair[0]
             if case == "matrix":
                 snap = pair[0][1]
                 compare(read(folder/"matrix.json")[variant], [snap["state"], snap["reason"],
                         snap["methods"], read(folder/variant/"round-1/counts.json")], variant)
-    coverage[mode] = {k:read(dest/"cases"/k/"checks.json") for k in sorted(required)}
+    controls = read(dest/"cases/selfcheck/counterexamples.json")
+    require({"proof ownership","proof world","lease token","evidence window","missing Ninja","session_id"}
+            <= {row["rule"] for row in controls}, "missing counterexamples")
+    require(read(dest/"cases/architecture/compiled.json"), "missing compiled dependencies")
+    coverage[mode] = {k:dict(read(dest/"cases"/k/"checks.json"),
+                         variants=sorted(variants.get(k, set()))) for k in sorted(required)}
 
 
 for mode, directory in (("Debug",debug), ("Release",release)):
@@ -133,6 +156,13 @@ for mode, directory in (("Debug",debug), ("Release",release)):
         issues.append(mode+" "+str(error))
 
 if not issues:
+    for case, names in variants.items():
+        for name in sorted(names):
+            try:
+                compare(canonical["Debug",case,name],canonical["Release",case,name],case+"/"+name)
+            except ValueError as error:
+                issues.append(str(error))
+
     def paths(mode):
         folder = output/mode/"cases"
         return {p.relative_to(folder):p for p in folder.rglob("*") if p.is_file() and p.name!="dependencies.log"}
@@ -140,6 +170,12 @@ if not issues:
     if a.keys()!=b.keys():
         issues.append("different evidence files "+str(a.keys() ^ b.keys()))
     for rel in sorted(a.keys() & b.keys()):
+        # Raw and derived streams must agree inside verify_round. Compare their
+        # joint normalized record above, never two independently renamed files.
+        if (len(rel.parts)==4 and rel.parts[1] in variants.get(rel.parts[0],set())
+                and rel.parts[2] in ("round-1","round-2")
+                and rel.name in ("raw.log","events.jsonl","snapshot.json","calls.jsonl")):
+            continue
         if digest(a[rel]) == digest(b[rel]):
             continue
         try:
@@ -161,10 +197,13 @@ for item in files:
     dest = output/"source"/item
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(item, dest)
+(output/"inputs.sha256").write_text("".join(digest(output/"source"/p)+"  "+p.as_posix()+"\n"
+    for p in sorted(files)),encoding="utf8")
 head = subprocess.check_output(["git","rev-parse","HEAD"]).decode().strip() if Path(".git").exists() else None
 write(output/"manifest.json", dict(head=head,
-      source="source", python=sys.version, result="FAIL" if issues else "PASS", tests=len(expected)))
-summary = "# RobotMind V0.0.9\n\n" + ("\n".join(issues) if issues else
+      source="source", python=sys.version,
+      candidate=digest(output/"inputs.sha256"), result="FAIL" if issues else "PASS", tests=len(expected)))
+summary = "# RobotMind V0.1\n\n" + ("\n".join(issues) if issues else
           f"Debug + Release · {len(expected)} tests each · 16 matrix cases · 24 requirement groups · replay matched")
 (output/"summary.md").write_text(summary+"\n",encoding="utf8")
 (output/"SHA256SUMS").write_text("".join(digest(p)+"  "+p.relative_to(output).as_posix()+"\n"

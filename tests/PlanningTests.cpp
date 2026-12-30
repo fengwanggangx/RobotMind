@@ -26,6 +26,39 @@ namespace robotmind::demo
 		return planner.result();
 	}
 
+	class RejectingPort final : public ResolutionPort
+	{
+		mutable std::optional<BoundStep> m_proposal;
+
+	public:
+		explicit RejectingPort(std::optional<BoundStep> proposal = {}) : m_proposal(std::move(proposal))
+		{
+		}
+
+		Result<StrategyReport> probe(const StepRequest&, const ResolutionContext&) const override
+		{
+			return Error("PROBE_DENIED", "test");
+		}
+
+		Result<Decision> bind(const StepRequest&, const ResolutionContext&) const override
+		{
+			Decision out;
+			if (m_proposal.has_value())
+			{
+				out.m_bound.emplace(std::move(*m_proposal));
+				m_proposal.reset();
+				return out;
+			}
+			out.m_report.m_reason = "BIND_DENIED";
+			return out;
+		}
+
+		Result<RecheckReport> revalidate(const BoundStep&, const ResolutionContext&) const override
+		{
+			return RecheckReport{ "RECHECK_DENIED", {} };
+		}
+	};
+
 	void test(int id)
 	{
 		Scenario scene = scenario("robot_c", "box");
@@ -440,6 +473,18 @@ namespace robotmind::demo
 				require(container::with(phases, "engage") && container::with(phases, "release") && (("box" == std::string(object)) == container::with(phases, "prepare")), "tool-independent phases");
 				other.check();
 			}
+			break;
+		}
+		case 44: {
+			r.m_station.m_resolver = std::make_shared<RejectingPort>();
+			require("PROBE_DENIED" == solve(goal, r.m_runtime.capture()).m_code, "planner query port");
+			require("BIND_DENIED" == r.pick().m_code && r.m_station.m_calls.empty(), "executor binding port");
+			Run check(scene);
+			ResolutionContext ctx = check.m_runtime.capture();
+			Decision proposal = checked(ctx.m_resolver->bind(check.request("PickUp", "s1").m_step, ctx));
+			require(proposal.m_bound.has_value(), "test proposal");
+			check.m_station.m_resolver = std::make_shared<RejectingPort>(*proposal.m_bound);
+			require("BIND_DENIED" == check.pick().m_code && 1 == check.events("RECHECK") && check.m_station.m_calls.empty(), "executor recheck port");
 			break;
 		}
 		default:

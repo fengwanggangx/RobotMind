@@ -2,6 +2,7 @@
 #include <functional>
 #include <memory>
 #include <robotmind/capability/definition.h>
+#include <robotmind/domain/capability.h>
 
 namespace robotmind
 {
@@ -31,26 +32,6 @@ namespace robotmind
 	};
 
 	using _TyServices = std::map<std::string, ServiceSnapshot>;
-
-	struct Range
-	{
-		bool below(double value) const
-		{
-			return m_min.has_value() && (value < *m_min || (value == *m_min && !m_include_min));
-		}
-
-		bool above(double value) const
-		{
-			return m_max.has_value() && (value > *m_max || (value == *m_max && !m_include_max));
-		}
-
-		bool operator==(const Range&) const = default;
-		std::string m_unit;
-		std::optional<double> m_min, m_max;
-		bool m_include_min{ true }, m_include_max{ true };
-		std::set<std::string> m_choices;
-		std::optional<bool> m_allowed;
-	};
 
 	struct LimitSource
 	{

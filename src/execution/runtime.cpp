@@ -330,7 +330,7 @@ namespace robotmind::execution
 			return;
 		}
 		WorldSnapshot view = m_ports.snapshot(m_now);
-		ResolutionFrame frame = m_ports.frame(m_now);
+		_TyQuery frame = m_ports.frame(m_now);
 		if (m_ports.authority().m_revision != m_auth.m_revision)
 		{
 			halt("PERMISSION_DENIED");

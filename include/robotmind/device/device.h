@@ -73,13 +73,6 @@ namespace robotmind
 		bool m_disconnected{ false };
 	};
 
-	struct DeviceRef
-	{
-		BodyId m_body_id;
-		uint64_t m_epoch{ 0 };
-		DeviceId m_device_id;
-	};
-
 	struct StateUpdate
 	{
 		DeviceRef m_ref;

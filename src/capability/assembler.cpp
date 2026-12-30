@@ -1,4 +1,5 @@
 #include <atomic>
+#include <random>
 #include <robotmind/capability/assembler.h>
 #include <tuple>
 
@@ -6,7 +7,16 @@ namespace robotmind
 {
 	namespace
 	{
-		std::atomic<uint64_t> nextSession{ 0 };
+		uint64_t newSession()
+		{
+			// A fresh per-process starting point, followed by unique local IDs.
+			static std::atomic<uint64_t> next{ []()
+			{
+				std::random_device source;
+				return std::uniform_int_distribution<uint64_t>(1, INT64_MAX)(source);
+			}() };
+			return next.fetch_add(1, std::memory_order_relaxed);
+		}
 
 		void retireAll(std::map<std::string, std::unique_ptr<IProvider>>& providers)
 		{
@@ -29,7 +39,7 @@ namespace robotmind
 		}
 	}
 
-	CapabilityAssembler::CapabilityAssembler(const BodyManager& manager) : m_manager(manager), m_session(++nextSession)
+	CapabilityAssembler::CapabilityAssembler(const BodyManager& manager) : m_manager(manager), m_session(newSession())
 	{
 	}
 

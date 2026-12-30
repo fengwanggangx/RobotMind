@@ -4,38 +4,6 @@
 
 namespace robotmind
 {
-	enum class RegistryMode
-	{
-		Empty,
-		Pending,
-		Ready,
-		Invalid,
-		Closed
-	};
-
-	struct RegistryScope
-	{
-		uint64_t m_session{ 0 };
-		BodyId m_body_id;
-		uint64_t m_epoch{ 0 };
-		std::string m_config;
-		bool operator==(const RegistryScope&) const = default;
-	};
-
-	struct InstanceHandle
-	{
-		RegistryScope m_scope;
-		InstanceKey m_key;
-		bool operator==(const InstanceHandle&) const = default;
-	};
-
-	struct KeyOrder
-	{
-		bool operator()(const InstanceKey& a, const InstanceKey& b) const
-		{
-			return std::tie(a.m_body_id.m_value, a.m_epoch, a.m_provider_id, a.m_generation, a.m_export_id) < std::tie(b.m_body_id.m_value, b.m_epoch, b.m_provider_id, b.m_generation, b.m_export_id);
-		}
-	};
 	enum class SourceKind
 	{
 		Device,

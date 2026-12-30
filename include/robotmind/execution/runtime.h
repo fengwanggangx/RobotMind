@@ -49,6 +49,8 @@ namespace robotmind::execution
 		std::string m_state, m_method, m_code, m_impact{ "NONE" }, m_carry, m_hint;
 		uint64_t m_attempt{}, m_finished{};
 		std::optional<VerificationReport> m_proof;
+		std::string m_verified_step;
+		uint64_t m_verified_world{}, m_after{}, m_deadline{};
 		std::optional<Truth> m_goal;
 		std::vector<Error> m_errors;
 		_TyNames m_retained, m_isolated;
@@ -132,7 +134,8 @@ namespace robotmind::execution
 		virtual void refresh(uint64_t now, bool held) = 0;
 		virtual bool submit(const ObservationBatch& batch, uint64_t now) = 0;
 		virtual WorldSnapshot snapshot(uint64_t now) = 0;
-		virtual ResolutionFrame frame(uint64_t now) = 0;
+		virtual std::shared_ptr<const strategy::ResolutionPort> resolver() const = 0;
+		virtual _TyQuery frame(uint64_t now) = 0;
 		virtual ImpactToken invalidate(const Impact& impact, uint64_t now) = 0;
 		virtual VerificationWindow open(const ImpactToken& token, uint64_t after, uint64_t deadline) = 0;
 		virtual VerificationReport verify(const VerificationWindow& window, const Condition& post, const _TyBindings& args, uint64_t now) = 0;
@@ -218,9 +221,9 @@ namespace robotmind::execution
 		void finish(const std::string& state);
 		void dispatch(const std::string& role);
 		void audit(const std::string& type, const _TyInfo& info = {}, uint64_t id = 0);
-		std::string gate(const Command& cmd, const ResolutionFrame& frame, const WorldSnapshot& view) const;
+		std::string gate(const Command& cmd, const _TyQuery& frame, const WorldSnapshot& view) const;
 		bool allowed(const StepRequest& req) const;
-		bool healthy(const ResolutionFrame& frame, const _TyRoles& roles) const;
+		bool healthy(const _TyQuery& frame, const _TyRoles& roles) const;
 		bool holds(const WorldSnapshot& view, const std::vector<Condition>& list) const;
 		bool free(const WorldSnapshot& view) const;
 		ResolutionContext context();

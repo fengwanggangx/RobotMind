@@ -250,7 +250,7 @@ namespace robotmind::fixture
 				}
 				carry = std::move(state);
 			}
-			return { std::move(frame), checked(m_model.snapshot(200)), m_catalog, m_profile, std::move(resources), std::move(carry) };
+			return { makeQuery(std::move(frame)), std::make_shared<StrategyResolver>(), checked(m_model.snapshot(200)), m_catalog, m_profile, std::move(resources), std::move(carry) };
 		}
 	};
 }

@@ -23,14 +23,14 @@ namespace
 	Decision decide(const Scenario& cfg)
 	{
 		Fixture f(cfg);
-		return checked(StrategyResolver::bind(f.request(), f.context()));
+		return checked(StrategyResolver{}.bind(f.request(), f.context()));
 	}
 
 	void withdraw(Fixture& f, ResolutionContext& ctx)
 	{
-		const RegistrySnapshot& view = *ctx.m_frame.snapshot();
+		const CapabilityQuery& view = *ctx.m_frame;
 		checked(f.m_runtime.withdrawProvider({ view.scope(), "jaw_provider", view.providers().at("jaw_provider"), view.structureRevision() }, 200));
-		ctx.m_frame = checked(f.m_runtime.captureResolutionFrame(200));
+		ctx.m_frame = makeQuery(checked(f.m_runtime.captureResolutionFrame(200)));
 	}
 
 	void test(int n)
@@ -42,14 +42,14 @@ namespace
 		StepRequest req = f.request();
 		auto bind = [&]()
 		{
-			return checked(StrategyResolver::bind(req, ctx));
+			return checked(ctx.m_resolver->bind(req, ctx));
 		};
 		Decision initial = bind();
 		check(initial.m_bound.has_value());
 		const BoundStep& step = *initial.m_bound;
 		auto recheck = [&]()
 		{
-			return checked(StrategyResolver::revalidate(step, ctx)).m_status;
+			return checked(ctx.m_resolver->revalidate(step, ctx)).m_status;
 		};
 		std::string prefix = "robot_c/1/device/";
 		Occupant other{ "other", "lease2", Access::Exclusive, 900 };
@@ -94,16 +94,16 @@ namespace
 		case 4: {
 			StepRequest bad = req;
 			bad.m_args["o"].m_kind = "Body";
-			check(!StrategyResolver::probe(bad, ctx).ok());
+			check(!ctx.m_resolver->probe(bad, ctx).ok());
 			bad = req;
 			bad.m_args["o"].m_id = "wrong";
-			check(!StrategyResolver::probe(bad, ctx).ok());
+			check(!ctx.m_resolver->probe(bad, ctx).ok());
 			bad = req;
 			bad.m_destination.reset();
-			check("DESTINATION_REQUIRED" == StrategyResolver::bind(bad, ctx).error().m_code);
+			check("DESTINATION_REQUIRED" == ctx.m_resolver->bind(bad, ctx).error().m_code);
 			bad = req;
 			bad.m_deadline = 200;
-			check("DEADLINE_EXCEEDED" == StrategyResolver::bind(bad, ctx).error().m_code);
+			check("DEADLINE_EXCEEDED" == ctx.m_resolver->bind(bad, ctx).error().m_code);
 			break;
 		}
 		case 5: {
@@ -213,7 +213,7 @@ namespace
 			ctx.m_world.m_facts = std::make_shared<const _TyFacts>(std::move(facts));
 			check("NEED_OBSERVATION" == bind().m_report.m_status);
 			ctx.m_world = checked(f.m_model.snapshot(600));
-			ctx.m_frame = checked(f.m_runtime.captureResolutionFrame(600));
+			ctx.m_frame = makeQuery(checked(f.m_runtime.captureResolutionFrame(600)));
 			check("NEED_OBSERVATION" == bind().m_report.m_status);
 			break;
 		}
@@ -315,10 +315,10 @@ namespace
 			break;
 		}
 		case 21: {
-			StrategyReport report = checked(StrategyResolver::probe(req, ctx));
+			StrategyReport report = checked(ctx.m_resolver->probe(req, ctx));
 			check(report.m_selected == initial.m_report.m_selected && report.m_nodes == initial.m_report.m_nodes);
 			check(step.m_binding.m_roles == bind().m_bound.value().m_binding.m_roles);
-			check(ctx.m_frame.snapshot() == f.m_runtime.snapshot() && ctx.m_world.m_revision == checked(f.m_model.snapshot(200)).m_revision && !ctx.m_carry.has_value());
+			check(ctx.m_frame->revision() == f.m_runtime.snapshot()->revision() && ctx.m_world.m_revision == checked(f.m_model.snapshot(200)).m_revision && !ctx.m_carry.has_value());
 			for (const auto& [id, items] : ctx.m_resources.m_records)
 			{
 				check(items.empty());

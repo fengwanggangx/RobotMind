@@ -1,46 +1,9 @@
 #pragma once
 #include <robotmind/capability/registry.h>
+#include <robotmind/ports/capability.h>
 
 namespace robotmind
 {
-	struct LimitDemand
-	{
-		std::string m_key;
-		LimitKind m_kind{ LimitKind::Interval };
-		std::variant<double, std::string, bool> m_value;
-		std::string m_unit;
-	};
-
-	struct TraitDemand
-	{
-		bool m_require_repeatable{ false };
-		std::set<Effect> m_effects{ Effect::ReadOnly, Effect::StateChange, Effect::Motion };
-		std::set<Cancellation> m_cancellation{ Cancellation::NotSupported, Cancellation::BestEffort, Cancellation::ConfirmedStop };
-	};
-
-	struct CapabilityRequirement
-	{
-		DefinitionKey m_minimum;
-		std::vector<Argument> m_args;
-		std::vector<LimitDemand> m_limits;
-		TraitDemand m_traits;
-	};
-
-	struct ResolutionOptions
-	{
-		std::optional<RegistryScope> m_expected_scope;
-		std::optional<InstanceHandle> m_required, m_preferred;
-		std::optional<uint64_t> m_deadline;
-		std::vector<InstanceHandle> m_excluded;
-	};
-
-	struct ResolutionRequest
-	{
-		std::string m_request_id;
-		CapabilityRequirement m_requirement;
-		ResolutionOptions m_options;
-	};
-
 	struct ExportSelector
 	{
 		DefinitionKey m_definition;
@@ -114,78 +77,7 @@ namespace robotmind
 		}
 	};
 
-	enum class ResolutionStatus
-	{
-		Selected,
-		NoCapability,
-		VersionMismatch,
-		DeadlineExceeded,
-		ScopeChanged,
-		RequiredBindingLost,
-		WaitResource,
-		NeedEvidence,
-		NoEligible
-	};
-	enum class CheckResult
-	{
-		Pass,
-		Fail,
-		Unknown,
-		NotEvaluated
-	};
-
-	struct ResolutionStamp
-	{
-		RegistryScope m_scope;
-		uint64_t m_revision, m_structure_revision, m_body_revision, m_now;
-		std::optional<uint64_t> m_max_age;
-		std::string m_policy_id;
-		uint64_t m_policy_revision;
-	};
-
-	struct RankKey
-	{
-		uint32_t m_penalty, m_cost;
-		InstanceKey m_key;
-		bool m_overridden{ false };
-		bool operator<(const RankKey& other) const;
-	};
-
-	struct CandidateIssue
-	{
-		std::string m_stage;
-		Error m_error;
-		std::optional<Reason> m_reason;
-	};
-
-	struct CandidateReport
-	{
-		InstanceHandle m_handle;
-		DefinitionKey m_definition;
-		std::string m_implementation;
-		RequestAssessment m_assessment;
-		std::map<std::string, EffectiveLimit> m_limits;
-		std::map<std::string, Access> m_resources;
-		std::map<std::string, CheckResult> m_checks;
-		std::vector<CandidateIssue> m_issues;
-		std::optional<RankKey> m_rank;
-		size_t m_position{ 0 };
-		std::string m_deciding_field;
-		bool m_eligible{ false }, m_busy{ false }, m_unknown{ false }, m_blocked{ false };
-	};
-
-	struct ResolutionReport
-	{
-		std::string m_request_id;
-		ResolutionStamp m_stamp;
-		ResolutionStatus m_status{ ResolutionStatus::NoEligible };
-		std::set<DefinitionKey> m_versions;
-		std::vector<CandidateReport> m_candidates;
-		std::vector<InstanceHandle> m_order;
-		std::optional<InstanceHandle> m_selected;
-		std::map<std::string, size_t> m_reason_counts;
-		std::vector<Error> m_diagnostics;
-	};
+	_TyQuery makeQuery(ResolutionFrame frame);
 
 	class BindingProposal
 	{
