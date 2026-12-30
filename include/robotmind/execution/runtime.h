@@ -193,7 +193,7 @@ namespace robotmind::execution
 		std::optional<ObservationBatch> m_batch;
 		PropertyValue m_image;
 		Authority m_auth;
-		std::string m_stage, m_phase, m_control, m_root, m_read, m_resume;
+		std::string m_stage, m_template, m_phase, m_control, m_root, m_read, m_resume;
 		_TyNames m_targets, m_missing;
 		uint64_t m_now{}, m_due{}, m_task_end{}, m_end{}, m_stage_end{}, m_wait_end{}, m_refresh{}, m_renew{}, m_started{}, m_next_id{}, m_inflight{}, m_image_id{}, m_stop_id{}, m_stop_end{}, m_stop_at{}, m_version{};
 		size_t m_index{};

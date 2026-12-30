@@ -9,9 +9,14 @@ namespace robotmind
 		std::map<BodyId, Body> m_bodies;
 		std::optional<BodyId> m_active;
 		uint64_t m_epoch{ 0 };
+		std::set<std::string> m_allowed_sources{ "simulator" };
 		Result<Unit> checkIdle() const;
 
 	public:
+		explicit BodyManager(std::set<std::string> allowedSources = { "simulator" }) : m_allowed_sources(std::move(allowedSources))
+		{
+		}
+
 		Result<BodyId> registerBody(Body&& body);
 		Result<BodyId> loadBody(const std::filesystem::path& path);
 		Result<Unit> unloadBody(const BodyId& id);

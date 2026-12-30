@@ -410,7 +410,7 @@ namespace robotmind::strategy
 					{
 						pose.m_xyz[i] -= p.m_base[i];
 					}
-					pose.m_frame = "base_link";
+					pose.m_frame = p.m_base_frame.empty() ? "base_link" : p.m_base_frame;
 					const _TyPoint& xyz = pose.m_xyz;
 					bool valid = std::hypot(xyz[0], xyz[1], xyz[2]) <= p.m_reach;
 					for (size_t i = 0; i < 3; ++i)

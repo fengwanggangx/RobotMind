@@ -42,12 +42,25 @@ namespace robotmind::execution
 			return sample <= now && now - sample < ttl && std::get<int64_t>(data.at("epoch").m_value) == static_cast<int64_t>(profile.m_scope.m_epoch) && std::get<std::string>(data.at("frame_id").m_value) == std::to_string(id) && std::get<std::string>(data.at("source").m_value) == profile.m_camera && std::get<std::string>(data.at("format").m_value) == profile.m_format && std::get<std::string>(data.at("body_id").m_value) == profile.m_scope.m_body_id.m_value && std::get<std::string>(data.at("calibration_revision").m_value) == std::to_string(profile.m_calibration);
 		}
 
-		bool targetMatches(const Command& cmd, const BindingProfile& profile, const CombinationReport& row, const WorldSnapshot& view, const StepRequest& req)
+		bool targetMatches(const Command& cmd, const std::string& stage, const BindingProfile& profile, const CombinationReport& row, const WorldSnapshot& view, const StepRequest& req)
 		{
-			const _TyValues& target = std::get<_TyValues>(cmd.m_args.front().m_value.m_value);
-			const auto& xyz = std::get<PropertyValue::_TyArray>(target.at("translation_m").m_value);
-			const auto& rotation = std::get<PropertyValue::_TyArray>(target.at("rotation_xyzw").m_value);
-			const std::string& stage = cmd.m_identity.m_stage;
+			if (cmd.m_args.size() < 3)
+			{
+				return false;
+			}
+			const _TyValues* target = std::get_if<_TyValues>(&cmd.m_args.front().m_value.m_value);
+			if (nullptr == target || !container::with(*target, std::string("translation_m")) || !container::with(*target, std::string("rotation_xyzw")))
+			{
+				return false;
+			}
+			const auto* xyz = std::get_if<PropertyValue::_TyArray>(&target->at("translation_m").m_value);
+			const auto* rotation = std::get_if<PropertyValue::_TyArray>(&target->at("rotation_xyzw").m_value);
+			const double* speed = std::get_if<double>(&cmd.m_args[1].m_value.m_value);
+			const std::string* tcp = std::get_if<std::string>(&cmd.m_args[2].m_value.m_value);
+			if (nullptr == xyz || 3 != xyz->size() || nullptr == rotation || 4 != rotation->size() || nullptr == speed || nullptr == tcp)
+			{
+				return false;
+			}
 			Pose pose;
 			if ("PickUp" == req.m_skill)
 			{
@@ -60,7 +73,17 @@ namespace robotmind::execution
 			}
 			else
 			{
-				pose.m_xyz = profile.m_targets.at(req.m_args.at("z").m_id);
+				const auto zoneArg = req.m_args.find("z");
+				if (req.m_args.end() == zoneArg)
+				{
+					return false;
+				}
+				const auto targetIter = profile.m_targets.find(zoneArg->second.m_id);
+				if (profile.m_targets.end() == targetIter)
+				{
+					return false;
+				}
+				pose.m_xyz = targetIter->second;
 			}
 			for (const auto& [device, chain] : profile.m_chains)
 			{
@@ -75,20 +98,22 @@ namespace robotmind::execution
 				}
 				for (size_t i = 0; i < 3; ++i)
 				{
+					const double* coord = std::get_if<double>(&(*xyz)[i].m_value);
 					double pos = pose.m_xyz[i] - profile.m_base[i];
-					if (pos != std::get<double>(xyz[i].m_value) || pos < profile.m_min[i] || pos > profile.m_max[i])
+					if (nullptr == coord || pos != *coord || pos < profile.m_min[i] || pos > profile.m_max[i])
 					{
 						return false;
 					}
 				}
 				for (size_t i = 0; i < 4; ++i)
 				{
-					if (pose.m_rotation[i] != std::get<double>(rotation[i].m_value))
+					const double* q = std::get_if<double>(&(*rotation)[i].m_value);
+					if (nullptr == q || pose.m_rotation[i] != *q)
 					{
 						return false;
 					}
 				}
-				return std::hypot(std::get<double>(xyz[0].m_value), std::get<double>(xyz[1].m_value), std::get<double>(xyz[2].m_value)) <= profile.m_reach && profile.m_speed == std::get<double>(cmd.m_args.at(1).m_value.m_value) && row.m_tcp == std::get<std::string>(cmd.m_args.at(2).m_value.m_value);
+				return std::hypot(std::get<double>((*xyz)[0].m_value), std::get<double>((*xyz)[1].m_value), std::get<double>((*xyz)[2].m_value)) <= profile.m_reach && profile.m_speed == *speed && row.m_tcp == *tcp;
 			}
 			return false;
 		}
@@ -143,11 +168,18 @@ namespace robotmind::execution
 		{
 			return "PERMISSION_DENIED";
 		}
-		if (view.m_scope != row.m_dependencies.m_scope || m_profile.m_revision != m_bound->m_profile_revision || m_profile.m_calibration != view.m_config->m_calibration || id.m_endpoint != row.m_roles.at(id.m_role) || id.m_stage != m_stage || id.m_role != ("OBSERVING" == m_phase ? m_read : method().m_stages.at(m_index).m_role) || !healthy(frame, row.m_roles) || !healthy(frame, row.m_witness))
+		const auto roleIter = row.m_roles.find(id.m_role);
+		if (view.m_scope != row.m_dependencies.m_scope || m_profile.m_revision != m_bound->m_profile_revision || m_profile.m_calibration != view.m_config->m_calibration || row.m_roles.end() == roleIter || id.m_endpoint != roleIter->second || id.m_stage != m_stage || id.m_role != ("OBSERVING" == m_phase ? m_read : method().m_stages.at(m_index).m_role) || !healthy(frame, row.m_roles) || !healthy(frame, row.m_witness))
 		{
 			return "REQUIRED_BINDING_LOST";
 		}
-		const CapabilityView& cap = frame->entries().at(id.m_endpoint.m_key);
+		const auto& entries = frame->entries();
+		const auto capIter = entries.find(id.m_endpoint.m_key);
+		if (entries.end() == capIter)
+		{
+			return "REQUIRED_BINDING_LOST";
+		}
+		const CapabilityView& cap = capIter->second;
 		for (const auto& lease : cmd.m_leases)
 		{
 			if (!m_resources.valid(lease) || lease.m_task != id.m_task)
@@ -209,7 +241,7 @@ namespace robotmind::execution
 					return "OUT_OF_RANGE";
 				}
 			}
-			if ("lift" == m_stage)
+			if ("lift" == m_template)
 			{
 				if (!m_contact || Truth::True != view.find({ "engaged", row.m_tool }).truth() || Truth::True != view.find({ "occupied" }).truth())
 				{
@@ -221,11 +253,11 @@ namespace robotmind::execution
 				return "STALE_FACT";
 			}
 		}
-		else if ("retreat" == m_stage ? !free(view) : !holds(view, skill().m_pre))
+		else if ("retreat" == m_template ? !free(view) : !holds(view, skill().m_pre))
 		{
 			return "HOLD_LOST";
 		}
-		if ("move" == id.m_role && !targetMatches(cmd, m_profile, row, view, request()))
+		if ("move" == id.m_role && !targetMatches(cmd, m_template, m_profile, row, view, request()))
 		{
 			return "UNREACHABLE";
 		}
@@ -257,7 +289,7 @@ namespace robotmind::execution
 	{
 		const CombinationReport& row = binding();
 		bool read = "capture" == role || "observe" == role;
-		std::string key = read ? role : m_stage;
+		std::string key = read ? role : m_template;
 		m_next_id = after(m_next_id, 1);
 		Identity id{ row.m_roles.at(role), request().m_task, request().m_step, m_stage, role, m_active->m_result.m_attempt, m_next_id };
 		Command cmd{ id, row.m_versions.at(role), row.m_inputs.at(key), row.m_tool, m_auth.m_object, m_now, m_stage_end, m_auth.m_revision, { *m_step } };
@@ -302,7 +334,9 @@ namespace robotmind::execution
 			fail(reason);
 			return;
 		}
-		// Reserve before invalidation. A local rejection never reached the device.
+		// Reserve budget before pre-start invalidation. A local rejection rolls
+		// back the attempt count, while conservatively sealing the fence and
+		// halting any active carry.
 		if (capture)
 		{
 			++budget.m_samples;
@@ -315,7 +349,7 @@ namespace robotmind::execution
 		const Command& issued = ticket.m_cmd;
 		if (issued.m_effect.has_value())
 		{
-			if (ImpactKind::Release == *issued.m_effect)
+			if (ImpactKind::Release == *issued.m_effect && m_carry.has_value())
 			{
 				m_carry->m_state = "RELEASING";
 				audit("RELEASING", {}, m_next_id);
@@ -415,7 +449,14 @@ namespace robotmind::execution
 			return;
 		}
 		_TyQuery frame = m_ports.frame(m_now);
-		const CapabilityDefinition& definition = frame->entries().at(ev.m_identity.m_endpoint.m_key).m_definition;
+		const auto& entries = frame->entries();
+		const auto capIter = entries.find(ev.m_identity.m_endpoint.m_key);
+		if (entries.end() == capIter)
+		{
+			halt("REQUIRED_BINDING_LOST");
+			return;
+		}
+		const CapabilityDefinition& definition = capIter->second.m_definition;
 		Result<_TyValues> checked = definition.validateOutput(ev.m_output);
 		if (!checked.ok())
 		{
@@ -454,7 +495,7 @@ namespace robotmind::execution
 		{
 			m_active->m_result.m_impact = "APPLIED";
 			openWindow();
-			if ("lift" == m_stage || "retreat" == m_stage)
+			if ("lift" == m_template || "retreat" == m_template)
 			{
 				++m_index;
 				m_phase = "STAGING";
@@ -490,7 +531,7 @@ namespace robotmind::execution
 			{
 				bool accepted = m_ports.submit(*m_batch, m_now);
 				audit("FRAME", { { "sample", std::to_string(m_batch->m_sample) }, { "id", std::to_string(m_image_id) }, { "accepted", accepted ? "yes" : "no" } }, id);
-				if (!accepted && "verify" != m_stage)
+				if (!accepted && "verify" != m_template)
 				{
 					fail("MISSING_EVIDENCE");
 					return;

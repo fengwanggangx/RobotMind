@@ -2,5 +2,7 @@
 /out/
 .vs/
 .cache/
+__pycache__/
+*.pyc
 CMakeUserPresets.json
 *.user

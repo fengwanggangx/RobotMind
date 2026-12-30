@@ -312,7 +312,7 @@ namespace robotmind::world
 						{
 							continue;
 						}
-						if (stable(std::get<Pose>(a.m_value), std::get<Pose>(b.m_value)))
+						if (stable(std::get<Pose>(a.m_value), std::get<Pose>(b.m_value), cfg.m_stable_max_m))
 						{
 							pass = true;
 						}
@@ -422,7 +422,7 @@ namespace robotmind::world
 			const Frame& b = state.m_frames.back();
 			first = base(cfg, a.m_slots, view.m_now, {});
 			last = base(cfg, b.m_slots, view.m_now, {});
-			interval = b.m_sample - a.m_sample >= 200;
+			interval = b.m_sample - a.m_sample >= cfg.m_stable_min_ms;
 		}
 		holding(cfg, facts, first, last, pair);
 		stability(cfg, facts, first, last, pair, interval);

@@ -331,6 +331,7 @@ namespace robotmind::strategy
 			}
 			const std::optional<Body>& body = frame.context().m_body;
 			require(body.has_value() && body->hasDevice(DeviceId{ p.m_camera }), "$.camera");
+			p.m_base_frame = body->getTopology().getRoot().m_id.m_value;
 			_TyNames tcp, tools;
 			for (const auto& item : array(field(v, "bodies", "$"), p.m_scope.m_body_id.m_value.c_str(), "$.bodies").GetArray())
 			{

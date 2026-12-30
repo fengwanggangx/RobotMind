@@ -7,12 +7,14 @@ namespace robotmind::execution
 		return 0 != m_revision && 0 < m_task && m_task <= 30000 && 0 < m_wait && m_wait <= 2000 && m_refresh >= 200 && m_refresh <= 400 && m_refresh < m_ttl && m_ttl <= 1000 && m_refresh < m_verify && m_verify <= 1500 && 0 < m_stop && m_stop <= 1000 && 0 < m_renew && m_renew < m_lease && m_lease <= 30000 && m_extra <= 2 && m_retries <= 1;
 	}
 
-	Runtime::Runtime(Ports& ports, ResourceManager& resources, const Config& cfg, const BindingProfile& profile, std::shared_ptr<const CatalogSnapshot> catalog, uint64_t now) : m_ports(ports), m_resources(resources), m_cfg(cfg), m_profile(profile), m_catalog(std::move(catalog)), m_now(now), m_refresh(now + cfg.m_refresh), m_renew(now + cfg.m_renew)
+	Runtime::Runtime(Ports& ports, ResourceManager& resources, const Config& cfg, const BindingProfile& profile, std::shared_ptr<const CatalogSnapshot> catalog, uint64_t now) : m_ports(ports), m_resources(resources), m_cfg(cfg), m_profile(profile), m_catalog(std::move(catalog)), m_now(now)
 	{
-		if (!cfg.valid() || nullptr == m_catalog || profile.m_scope != resources.view().m_scope)
+		if (!cfg.valid() || nullptr == m_catalog || profile.m_scope != resources.view().m_scope || now > INT64_MAX - 60000)
 		{
 			throw Error("INVALID_CONFIG", "Invalid execution assembly");
 		}
+		m_refresh = after(now, cfg.m_refresh);
+		m_renew = after(now, cfg.m_renew);
 		audit("SESSION", { { "config", std::to_string(cfg.m_revision) }, { "catalog", std::to_string(m_catalog->m_strategies_revision) }, { "profile", std::to_string(profile.m_revision) }, { "world", std::to_string(ports.snapshot(now).m_revision) } });
 	}
 
@@ -145,15 +147,15 @@ namespace robotmind::execution
 		{
 			return "locate";
 		}
-		if ("close" == m_stage || "on" == m_stage)
+		if ("close" == m_template || "on" == m_template)
 		{
 			return "engage";
 		}
-		if ("open" == m_stage || "off" == m_stage)
+		if ("open" == m_template || "off" == m_template)
 		{
 			return "PlaceObject" == request().m_skill ? "release" : "prepare";
 		}
-		return m_stage;
+		return m_template;
 	}
 
 	Runtime::StageBudget& Runtime::stageBudget()
@@ -240,6 +242,7 @@ namespace robotmind::execution
 		m_due = m_now;
 		m_wait_end = UINT64_MAX == budget.m_wait ? 0 : budget.m_wait;
 		m_stage.clear();
+		m_template.clear();
 		m_root.clear();
 		m_read.clear();
 		m_resume.clear();
@@ -348,7 +351,7 @@ namespace robotmind::execution
 		}
 		// During Move the pose pair is invalidated. Independent contact,
 		// occupancy and identity channels must still be live, including lift.
-		bool lifting = "lift" == m_stage || ("verify" == m_stage && m_contact);
+		bool lifting = "lift" == m_template || ("verify" == m_template && m_contact);
 		if (m_carry.has_value() && ("HELD" == m_carry->m_state || lifting))
 		{
 			if (Truth::True != view.find({ "IdentityConsistent" }).truth() || Truth::True != view.find({ "engaged", m_carry->m_tool }).truth() || Truth::True != view.find({ "occupied" }).truth() || (!m_sent && Truth::True != view.find({ "Holding" }).truth()))
@@ -479,6 +482,11 @@ namespace robotmind::execution
 			{
 				audit("ERROR", { { "code", err.m_code }, { "path", err.m_path } });
 				fail(err.m_code);
+			}
+			catch (const std::exception& err)
+			{
+				audit("ERROR", { { "code", "INTERNAL_ERROR" }, { "message", err.what() } });
+				halt("INTERNAL_ERROR");
 			}
 		} while (m_now < until || next() <= m_now);
 	}
@@ -694,6 +702,7 @@ namespace robotmind::execution
 			m_sent = false;
 			m_bound.reset();
 			m_stage.clear();
+			m_template.clear();
 			if (m_shutdown && !m_closed && m_resources.isolated().empty())
 			{
 				m_ports.close(m_now);

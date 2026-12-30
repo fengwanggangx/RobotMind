@@ -37,7 +37,8 @@ namespace robotmind::world
 				const Value& rules = doc["rules"];
 				std::string path = "$.rules";
 				fields(rules, path, { "stable_min_ms", "stable_max_m", "holding_relative_max_m", "holding_angle_rad", "max_pair_gap_ms" });
-				require(200 == integer(rules, "stable_min_ms", path) && 0.005 == number(rules, "stable_max_m", path), path);
+				cfg.m_stable_min_ms = integer(rules, "stable_min_ms", path);
+				cfg.m_stable_max_m = number(rules, "stable_max_m", path);
 				cfg.m_max_gap = integer(rules, "max_pair_gap_ms", path);
 				cfg.m_relative = number(rules, "holding_relative_max_m", path);
 				if (rules.HasMember("holding_angle_rad"))

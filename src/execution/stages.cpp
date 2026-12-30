@@ -192,24 +192,25 @@ namespace robotmind::execution
 	{
 		const Stage& spec = method().m_stages.at(m_index);
 		m_stage = spec.m_id;
+		m_template = spec.m_template;
 		m_stage_end = std::min(obligation().m_end, after(m_now, spec.m_timeout));
 		audit("STAGE", { { "deadline", std::to_string(m_stage_end) }, { "failure", spec.m_failure } });
 		if (!spec.m_role.empty())
 		{
-			if ("close" == m_stage || "on" == m_stage)
+			if ("close" == m_template || "on" == m_template)
 			{
 				transfer();
 			}
 			dispatch(spec.m_role);
 			return;
 		}
-		if ("verify" == m_stage)
+		if ("verify" == m_template)
 		{
 			m_stage_end = std::min(m_stage_end, m_window->m_deadline);
 			observe();
 			return;
 		}
-		if ("submit_verify" == m_stage)
+		if ("submit_verify" == m_template)
 		{
 			if (!m_batch.has_value() || !m_ports.submit(*m_batch, m_now))
 			{
@@ -219,7 +220,7 @@ namespace robotmind::execution
 			evidence();
 			return;
 		}
-		if ("to_world" == m_stage)
+		if ("to_world" == m_template)
 		{
 			if (!m_batch.has_value() || m_batch->m_scope != m_bound->m_binding.m_dependencies.m_scope)
 			{
@@ -258,8 +259,8 @@ namespace robotmind::execution
 	void Runtime::evidence()
 	{
 		WorldSnapshot view = m_ports.snapshot(m_now);
-		bool locate = "VisualLocate" == binding().m_strategy;
-		bool final = locate || "verify" == m_stage;
+		bool locate = "LocateObject" == skill().m_id;
+		bool final = locate || "verify" == m_template;
 		bool passed = false;
 		if (final)
 		{
@@ -302,11 +303,11 @@ namespace robotmind::execution
 				return;
 			}
 		}
-		else if ("transfer" == m_stage || "lower" == m_stage)
+		else if ("transfer" == m_template || "lower" == m_template)
 		{
 			passed = holds(view, skill().m_pre);
 		}
-		else if ("close" == m_stage || "on" == m_stage)
+		else if ("close" == m_template || "on" == m_template)
 		{
 			if (!m_contact)
 			{
@@ -383,6 +384,7 @@ namespace robotmind::execution
 			m_phase = "BINDING";
 			m_stage_end = m_end;
 			m_stage.clear();
+			m_template.clear();
 			m_active->m_result.m_proof.reset();
 			return;
 		}

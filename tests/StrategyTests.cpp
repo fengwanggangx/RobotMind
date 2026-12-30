@@ -180,6 +180,12 @@ namespace
 			check("NEED_OBSERVATION" == bind().m_report.m_status);
 			a.m_pose = false;
 			check("NEED_OBSERVATION" == decide(a).m_report.m_status);
+			Fixture customFrame(c);
+			ctx = customFrame.context();
+			ctx.m_profile.m_base_frame = "chassis_root";
+			req = customFrame.request();
+			Decision framed = bind();
+			check(framed.m_bound.has_value() && "chassis_root" == std::get<std::string>(std::get<_TyValues>(framed.m_bound->m_binding.m_inputs.at("pre_grasp").front().m_value.m_value).at("frame_id").m_value));
 			break;
 		}
 		case 9: {

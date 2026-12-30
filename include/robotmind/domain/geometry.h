@@ -45,8 +45,17 @@ namespace robotmind::world
 		return std::hypot(a.m_xyz[0] - b.m_xyz[0], a.m_xyz[1] - b.m_xyz[1], a.m_xyz[2] - b.m_xyz[2]);
 	}
 
-	inline bool stable(const Pose& a, const Pose& b)
+	inline bool stable(const Pose& a, const Pose& b, double maxDistance = 0.005)
 	{
+		if (!std::isfinite(maxDistance) || maxDistance < 0)
+		{
+			return false;
+		}
+		if (maxDistance > 1e3)
+		{
+			return distance(a, b) <= maxDistance;
+		}
+		int64_t limit = std::llround(maxDistance * 1e6);
 		int64_t square = 0;
 		for (size_t index = 0; index < 3; ++index)
 		{
@@ -56,12 +65,12 @@ namespace robotmind::world
 				return false;
 			}
 			int64_t delta = std::llround(x * 1e6) - std::llround(y * 1e6);
-			if (std::abs(delta) > 5000)
+			if (std::abs(delta) > limit)
 			{
 				return false;
 			}
 			square += delta * delta;
 		}
-		return square <= 25000000;
+		return square <= limit * limit;
 	}
 }

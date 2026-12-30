@@ -468,7 +468,122 @@ namespace robotmind::demo
 				cfg = Config{};
 				cfg.m_retries = 2;
 				expect(!cfg.valid(), "retry budget");
+				{
+					Config runCfg = checked(parseConfig(readFile("configs/execution.json")));
+					Fixture fix(box);
+					Station station(fix, runCfg);
+					ResourceManager resources(fix.m_profile.m_scope, keys(fix));
+					bool rejected = false;
+					try
+					{
+						Runtime invalid(station, resources, runCfg, fix.m_profile, fix.m_catalog, INT64_MAX);
+					}
+					catch (const Error& err)
+					{
+						rejected = "INVALID_CONFIG" == err.m_code;
+					}
+					expect(rejected, "runtime clock overflow");
+				}
 				nominal(box, true);
+				rapidjson::Document strategies = parse(readFile("configs/strategies.json"));
+				auto& alloc = strategies.GetAllocator();
+				for (auto& item : strategies["strategies"].GetArray())
+				{
+					std::string methodId = json::text(item["id"]);
+					if ("VisualLocate" == methodId)
+					{
+						item["id"].SetString("CameraLocate", alloc);
+						item.AddMember("method_template", "VisualLocate", alloc);
+						const char* names[] = { "image", "detect", "transform", "confirm" };
+						auto stages = item["stages"].GetArray();
+						for (rapidjson::SizeType i = 0; i < stages.Size(); ++i)
+						{
+							stages[i]["id"].SetString(names[i], alloc);
+							if (stages[i].HasMember("frame_from"))
+							{
+								stages[i]["frame_from"].SetString("image.frame", alloc);
+							}
+						}
+					}
+					else if ("JawPick" == methodId || "JawPlace" == methodId)
+					{
+						for (auto& stage : item["stages"].GetArray())
+						{
+							std::string custom = "custom_" + json::text(stage["id"]);
+							stage["id"].SetString(custom.c_str(), static_cast<rapidjson::SizeType>(custom.size()), alloc);
+						}
+					}
+				}
+				rapidjson::StringBuffer buffer;
+				rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+				strategies.Accept(writer);
+				std::shared_ptr<const CatalogSnapshot> customCatalog = std::make_shared<const CatalogSnapshot>(checked(compileCatalog(readFile("configs/skills.json"), buffer.GetString())));
+				Scenario blind = box;
+				blind.m_pose = false;
+				auto execWith = [&](const Scenario& sc)
+				{
+					Config runCfg = checked(parseConfig(readFile("configs/execution.json")));
+					Fixture fix(sc);
+					Station station(fix, runCfg);
+					ResourceManager resources(fix.m_profile.m_scope, keys(fix));
+					Runtime runtime(station, resources, runCfg, fix.m_profile, customCatalog);
+					auto runStep = [&](const std::string& skill, const std::string& step) -> const StepResult&
+					{
+						StepRequest req = fix.request(skill);
+						req.m_step = step;
+						req.m_deadline = runCfg.m_task;
+						req.m_task = station.m_authority.m_task;
+						checked(runtime.submit({ req, req.m_id + "." + step, station.m_authority.m_ref }));
+						while (runtime.busy())
+						{
+							runtime.tick(runtime.now() + 10);
+						}
+						return *runtime.get(req.m_task, req.m_step);
+					};
+					const StepResult& located = runStep("LocateObject", "s0");
+					outcome(located, "SUCCEEDED");
+					expect("CameraLocate" == located.m_method && Truth::True == checked(fix.m_model.snapshot(runtime.now())).find({ "Located" }).truth(), "renamed locate");
+					expect(std::any_of(station.m_calls.begin(), station.m_calls.end(), [](const Command& cmd)
+					{
+						return "image" == cmd.m_identity.m_stage;
+					}),
+					    "custom locate stage id");
+				};
+				execWith(blind);
+				{
+					Config runCfg = checked(parseConfig(readFile("configs/execution.json")));
+					Fixture fix(blind);
+					Station station(fix, runCfg);
+					ResourceManager resources(fix.m_profile.m_scope, keys(fix));
+					Runtime runtime(station, resources, runCfg, fix.m_profile, customCatalog);
+					auto runStep = [&](const std::string& skill, const std::string& step) -> const StepResult&
+					{
+						StepRequest req = fix.request(skill);
+						req.m_step = step;
+						req.m_deadline = runCfg.m_task;
+						req.m_task = station.m_authority.m_task;
+						checked(runtime.submit({ req, req.m_id + "." + step, station.m_authority.m_ref }));
+						while (runtime.busy())
+						{
+							runtime.tick(runtime.now() + 10);
+						}
+						return *runtime.get(req.m_task, req.m_step);
+					};
+					const StepResult& picked = runStep("PickUp", "s1");
+					outcome(picked, "SUCCEEDED");
+					expect("JawPick" == picked.m_method && runtime.carry().has_value() && "HELD" == runtime.carry()->m_state, "custom stage pick");
+					const StepResult& placed = runStep("PlaceObject", "s2");
+					outcome(placed, "SUCCEEDED");
+					expect("JawPlace" == placed.m_method && !runtime.carry().has_value(), "custom stage place");
+					auto hasStage = [&](const std::string& name)
+					{
+						return std::any_of(station.m_calls.begin(), station.m_calls.end(), [&](const Command& cmd)
+						{
+							return name == cmd.m_identity.m_stage;
+						});
+					};
+					expect(hasStage("image") && hasStage("custom_pre_grasp") && hasStage("custom_lift") && hasStage("custom_transfer") && hasStage("custom_retreat"), "custom stage ids recorded");
+				}
 				break;
 			}
 			default:

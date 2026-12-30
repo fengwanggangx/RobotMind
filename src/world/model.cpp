@@ -109,7 +109,7 @@ namespace robotmind::world
 
 	Result<Unit> validate(const WorldConfig& cfg)
 	{
-		if (cfg.m_object.empty() || cfg.m_frame.empty() || 0 == cfg.m_revision || 0 == cfg.m_calibration || cfg.m_max_gap < 200 || !std::isfinite(cfg.m_relative) || cfg.m_relative < 0 || !std::isfinite(cfg.m_angle) || cfg.m_angle < 0 || container::with(cfg.m_surfaces, "") || container::with(cfg.m_tools, ""))
+		if (cfg.m_object.empty() || cfg.m_frame.empty() || 0 == cfg.m_revision || 0 == cfg.m_calibration || 0 == cfg.m_stable_min_ms || cfg.m_max_gap < cfg.m_stable_min_ms || !std::isfinite(cfg.m_stable_max_m) || cfg.m_stable_max_m < 0 || !std::isfinite(cfg.m_relative) || cfg.m_relative < 0 || !std::isfinite(cfg.m_angle) || cfg.m_angle < 0 || container::with(cfg.m_surfaces, "") || container::with(cfg.m_tools, ""))
 		{
 			return Error("INVALID_CONFIG", "Invalid scene or threshold", "$.rules");
 		}
@@ -154,7 +154,7 @@ namespace robotmind::world
 			}
 			for (const auto& name : source.m_channels)
 			{
-				if (!container::with(channels, name) || (source.m_primary && source.m_max_ttl <= 200 && ("pose" == name || "identity" == name || "support" == name || "engaged" == name)))
+				if (!container::with(channels, name) || (source.m_primary && source.m_max_ttl <= cfg.m_stable_min_ms && ("pose" == name || "identity" == name || "support" == name || "engaged" == name)))
 				{
 					return Error("INVALID_CONFIG", "Invalid channel or insufficient TTL", path + "." + name);
 				}

@@ -380,7 +380,7 @@ def layer(path):
 def dependencies(graph, origins):
     for start in origins:
         origin = layer(start)
-        allowed = {"domain","ports","core","common",origin}
+        allowed = {"domain", "core", "common"} if origin == "domain" else {"domain", "ports", "core", "common", origin}
         if origin == "runtime":
             allowed.update(("planning","execution"))
         if origin == "safety":
@@ -488,6 +488,9 @@ def selfcheck():
     origin = "src/planning/planner.cpp"
     mid = "include/robotmind/ports/resolution.h"
     dependencies({origin:[mid]},[origin])
+    rejects("include/robotmind/domain/world.h -> include/robotmind/ports/world.h",
+            dependencies,{"include/robotmind/domain/world.h":["include/robotmind/ports/world.h"]},
+            ["include/robotmind/domain/world.h"])
     for bad in ("src/adapters/sim/world.cpp", "include/robotmind/strategy/resolver.h",
                 "include/robotmind/device/device.h", "include/robotmind/provider/provider.h"):
         rejects(origin+" -> "+bad, dependencies,{origin:[bad]},[origin])

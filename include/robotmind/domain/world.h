@@ -57,8 +57,8 @@ namespace robotmind::world
 
 	struct WorldConfig
 	{
-		uint64_t m_revision{ 1 }, m_calibration{ 1 }, m_max_gap{ 400 };
-		double m_relative{ 0.002 }, m_angle{ 3.141592653589793 };
+		uint64_t m_revision{ 1 }, m_calibration{ 1 }, m_max_gap{ 400 }, m_stable_min_ms{ 200 };
+		double m_relative{ 0.002 }, m_angle{ 3.141592653589793 }, m_stable_max_m{ 0.005 };
 		std::string m_object, m_frame;
 		_TyNames m_surfaces, m_tools;
 		std::map<std::string, Zone> m_zones;

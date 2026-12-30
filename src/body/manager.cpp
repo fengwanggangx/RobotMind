@@ -303,7 +303,7 @@ namespace robotmind
 		Device& device = mIter->second;
 		const DeviceState& old = device.getState();
 		uint64_t seq = 0;
-		if ("simulator" != update.m_source || (container::try_vfind(device.m_sequences, update.m_source, seq) && update.m_seq <= seq) || update.m_sample_time < old.m_last_update.value_or(0))
+		if (!container::with(m_allowed_sources, update.m_source) || (container::try_vfind(device.m_sequences, update.m_source, seq) && update.m_seq <= seq) || update.m_sample_time < old.m_last_update.value_or(0))
 		{
 			return Error("DEVICE_STALE_UPDATE", "Invalid source, sequence or sample time");
 		}

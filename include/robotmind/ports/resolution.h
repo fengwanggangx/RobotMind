@@ -78,6 +78,7 @@ namespace robotmind::strategy
 		double m_reach{}, m_height{}, m_speed{}, m_open{}, m_close{};
 		std::map<std::string, world::_TyPoint> m_targets;
 		std::map<std::string, Chain> m_chains;
+		std::string m_base_frame{ "base_link" };
 	};
 
 	struct StepRequest
@@ -177,7 +178,7 @@ namespace robotmind::strategy
 	struct Decision
 	{
 		StrategyReport m_report;
-		std::optional<const BoundStep> m_bound;
+		std::optional<BoundStep> m_bound;
 	};
 
 	struct RecheckReport
