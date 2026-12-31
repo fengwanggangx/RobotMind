@@ -1,5 +1,7 @@
 #pragma once
 #include "fixture.h"
+#include "perception.h"
+#include <robotmind/adapters/sim_perception.h>
 #include <robotmind/execution/runtime.h>
 
 namespace robotmind::demo
@@ -14,7 +16,7 @@ namespace robotmind::demo
 		bool m_hit{};
 	};
 
-	class Station final : public Ports
+	class Station final : public Ports, private simulation::FrameSource
 	{
 		Fixture& m_fixture;
 		bool m_alternate{};
@@ -27,11 +29,13 @@ namespace robotmind::demo
 		std::optional<Command> m_work;
 		uint64_t m_effect_at{ UINT64_MAX };
 		std::map<uint64_t, Events> m_queue;
-		std::optional<ObservationBatch> m_image;
 		_TyNames m_faults;
+		simulation::Perception m_simulation;
+		PerceptionRoutes m_perception;
 		void disconnect(uint64_t now);
 		bool has(const std::string& kind) const;
 		ObservationBatch sample(uint64_t at);
+		ObservationBatch capture(uint64_t now) override;
 		Reply execute(const Command& cmd, uint64_t now);
 		Result<Unit> start(const Command& cmd) override;
 		void close(uint64_t now) override;
@@ -67,7 +71,9 @@ namespace robotmind::demo
 		bool m_disable_refresh{}, m_no_ack{}, m_no_renew{};
 		const std::vector<Record>* m_disconnect_after_bind{};
 
-		Station(Fixture& fixture, const Config& cfg, uint64_t now = 0);
+		Station(const Station& arg) = delete;
+		Station& operator=(const Station& arg) = delete;
+		Station(Fixture& fixture, const Config& cfg, uint64_t now = 0, _TyEndpointFactory&& factory = {});
 		void relocate(const std::string& surface, uint64_t now);
 		void inject(uint64_t at, Events&& events);
 	};
@@ -83,7 +89,7 @@ namespace robotmind::demo
 		Station m_station;
 		ResourceManager m_resources;
 		Runtime m_runtime;
-		explicit Run(const Scenario& scene, const Config& cfg = checked(parseConfig(readFile("configs/execution.json"))));
+		explicit Run(const Scenario& scene, const Config& cfg = checked(parseConfig(readFile("configs/execution.json"))), _TyEndpointFactory&& factory = {});
 		Request request(const std::string& skill, const std::string& step) const;
 		const StepResult& run(const Request& req);
 		const StepResult& pick();

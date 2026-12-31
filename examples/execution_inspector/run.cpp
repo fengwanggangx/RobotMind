@@ -23,7 +23,7 @@ namespace robotmind::demo
 		return { body.substr(6), object, number(item, "kg", object), number(item, "width_m", object), flag(item, "jaw", object), flag(item, "cup", object) };
 	}
 
-	Run::Run(const Scenario& scene, const Config& cfg) : m_cfg(cfg), m_fixture(scene), m_station(m_fixture, cfg), m_resources(m_fixture.m_profile.m_scope, keys(m_fixture)), m_runtime(m_station, m_resources, cfg, m_fixture.m_profile, m_fixture.m_catalog)
+	Run::Run(const Scenario& scene, const Config& cfg, _TyEndpointFactory&& factory) : m_cfg(cfg), m_fixture(scene), m_station(m_fixture, cfg, 0, std::move(factory)), m_resources(m_fixture.m_profile.m_scope, keys(m_fixture)), m_runtime(m_station, m_resources, cfg, m_fixture.m_profile, m_fixture.m_catalog)
 	{
 	}
 

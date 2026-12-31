@@ -1,0 +1,183 @@
+{
+  "D.locate": {
+    "calls": [
+      {
+        "command_id": 1,
+        "deadline": 500,
+        "generation": 1,
+        "operation": "camera.capture",
+        "provider": "camera_provider",
+        "role": "capture",
+        "session_id": 0,
+        "time_ms": 0
+      },
+      {
+        "command_id": 2,
+        "deadline": 805,
+        "generation": 2,
+        "operation": "scene.observe",
+        "provider": "vision_provider",
+        "role": "observe",
+        "session_id": 0,
+        "time_ms": 5
+      }
+    ],
+    "events": 31,
+    "fact_version": 4,
+    "initial_world": 3,
+    "isolated": 0,
+    "owners": 0,
+    "reason": "",
+    "request": {
+      "goal": {
+        "kind": "locate",
+        "parameters": {
+          "object": "bottle"
+        }
+      },
+      "limits": {
+        "allow_motion": false
+      },
+      "schema_version": 1,
+      "source": "operator_console",
+      "timeout_ms": 5000
+    },
+    "sha256": "94cddb8099be0430537e922b3c97719bfa3c2f6a39211b8c22185be90571fadd",
+    "sources": [
+      {
+        "channel": "identity",
+        "generation": 1,
+        "sample": 5,
+        "seq": 2,
+        "source": "sensor",
+        "until": 605
+      },
+      {
+        "channel": "pose",
+        "generation": 1,
+        "sample": 5,
+        "seq": 2,
+        "source": "sensor",
+        "until": 605
+      }
+    ],
+    "starts": 2,
+    "state": "SUCCEEDED",
+    "stops": 0,
+    "time_ms": 10,
+    "tokens": 0,
+    "verified": [
+      [
+        24,
+        10,
+        4
+      ]
+    ]
+  },
+  "T16/lost": {
+    "carry": "UNCERTAIN",
+    "events": 87,
+    "isolated": [
+      "robot_c/1/device/arm_main",
+      "robot_c/1/device/camera_front",
+      "robot_c/1/device/gripper_main",
+      "robot_c/1/service/sim_vision",
+      "robot_c/1/workspace/main"
+    ],
+    "methods": [
+      "JawPick"
+    ],
+    "owners": 10,
+    "reason": "DEVICE_LOST",
+    "sha256": "4802db79f060364150bb86f7778a24bc7708ed40a51b7a2a3132194c3ebb78e7",
+    "starts": 13,
+    "state": "BLOCKED",
+    "stops": 1,
+    "time_ms": 306,
+    "verified": []
+  },
+  "matrix/C.box": {
+    "carry": "",
+    "events": 222,
+    "isolated": [],
+    "methods": [
+      "JawPick",
+      "JawPlace"
+    ],
+    "owners": 0,
+    "reason": "",
+    "sha256": "b29c730d786c9f436f18e1030b01aea52ffc7c7ac769bcd4efc4a8cc97c3ea41",
+    "starts": 35,
+    "state": "SUCCEEDED",
+    "stops": 0,
+    "time_ms": 1580,
+    "verified": [
+      [
+        99,
+        560,
+        17
+      ],
+      [
+        210,
+        1580,
+        35
+      ]
+    ]
+  },
+  "matrix/D.bottle": {
+    "carry": "",
+    "events": 6,
+    "isolated": [],
+    "methods": [],
+    "owners": 0,
+    "reason": "NO_CAPABILITY",
+    "sha256": "32f65d5ea35f4cbea5093ac836deb15d3a277c86abd679a05f0aa586796b9233",
+    "starts": 0,
+    "state": "FAILED",
+    "stops": 0,
+    "time_ms": 0,
+    "verified": []
+  },
+  "matrix/D.box": {
+    "carry": "",
+    "events": 6,
+    "isolated": [],
+    "methods": [],
+    "owners": 0,
+    "reason": "NO_CAPABILITY",
+    "sha256": "11edf75f9469b1fe5f215d23fff2e0e7eae539a93e6077aa1239057775602366",
+    "starts": 0,
+    "state": "FAILED",
+    "stops": 0,
+    "time_ms": 0,
+    "verified": []
+  },
+  "matrix/D.heavy": {
+    "carry": "",
+    "events": 6,
+    "isolated": [],
+    "methods": [],
+    "owners": 0,
+    "reason": "NO_CAPABILITY",
+    "sha256": "d0a5ae3965060b3396fa772fbed37ac98555ef6e7b8bdb86f1a6a40091c5673a",
+    "starts": 0,
+    "state": "FAILED",
+    "stops": 0,
+    "time_ms": 0,
+    "verified": []
+  },
+  "matrix/D.plate": {
+    "carry": "",
+    "events": 6,
+    "isolated": [],
+    "methods": [],
+    "owners": 0,
+    "reason": "NO_CAPABILITY",
+    "sha256": "c4a99f0237a08fbb98ed5c1173a0b9ba7421a049c57d97e30bc63c208a699c26",
+    "starts": 0,
+    "state": "FAILED",
+    "stops": 0,
+    "time_ms": 0,
+    "verified": []
+  }
+}

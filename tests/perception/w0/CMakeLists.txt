@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.21)
+project(W0Probe LANGUAGES CXX)
+if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja" AND CMAKE_CL_SHOWINCLUDES_PREFIX MATCHES "^娉ㄦ剰")
+  set(CMAKE_CL_SHOWINCLUDES_PREFIX "注意: 包含文件:  ")
+endif()
+
+# Build outside the frozen CTest tree, against its already tested libraries.
+add_executable(W0Locate locate.cpp)
+target_compile_features(W0Locate PRIVATE cxx_std_20)
+target_compile_options(W0Locate PRIVATE /utf-8 /permissive- /W4)
+foreach(path include src/adapters/json examples/task_inspector examples/execution_inspector examples/strategy_inspector)
+  target_include_directories(W0Locate PRIVATE "${baseline}/src/${path}")
+endforeach()
+target_include_directories(W0Locate SYSTEM PRIVATE "${baseline}/src/third_party/rapidjson")
+foreach(lib execution_demo robotmind_planning robotmind)
+  target_link_libraries(W0Locate PRIVATE "${baseline}/${CMAKE_BUILD_TYPE}/${lib}.lib")
+endforeach()

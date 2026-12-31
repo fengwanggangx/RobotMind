@@ -1,0 +1,37 @@
+{
+  "A": {
+    "color.ppm": "c74959900fc2ba1bcf367ac6190cab14213f8975d411e512b6660a57fe99b294",
+    "depth.pgm": "229a29baeed1c55856617f185493ed6ede48ecf20a3048ef03be9e610763cf91",
+    "calibration.json": "ea75a566b2be61e859c6f48509acc3c58cdba37cc5ce6e796842bab199c3d400"
+  },
+  "B": {
+    "color.ppm": "43b3f7ed469e091509f73bad3071b912d7e3bda4bf8f04a35d98d721644b146d",
+    "depth.pgm": "dac1862c78805de5af74201bbbf725618c89c4fcc5257affc1a3ef4274ceb60d",
+    "calibration.json": "ea75a566b2be61e859c6f48509acc3c58cdba37cc5ce6e796842bab199c3d400"
+  },
+  "absent": {
+    "color.ppm": "09d1c10f8bc5fd9c9107b4dd39ca45a40832fc5eee2cb83e93f68d02e02f3a28",
+    "depth.pgm": "229a29baeed1c55856617f185493ed6ede48ecf20a3048ef03be9e610763cf91",
+    "calibration.json": "ea75a566b2be61e859c6f48509acc3c58cdba37cc5ce6e796842bab199c3d400"
+  },
+  "wrong": {
+    "color.ppm": "49959be55c82d5f69c73d901d79c6fdfb28c44014e5372043bf6b77311e52667",
+    "depth.pgm": "229a29baeed1c55856617f185493ed6ede48ecf20a3048ef03be9e610763cf91",
+    "calibration.json": "ea75a566b2be61e859c6f48509acc3c58cdba37cc5ce6e796842bab199c3d400"
+  },
+  "duplicate": {
+    "color.ppm": "00b1041eb03c2e8dfc58b26c0dca657befd93ca468c4bcf743580dd690f506fe",
+    "depth.pgm": "3683f92cdc4475b065b76a4be26de3b5b868c38a0e79d2aac92aa73be6c5e810",
+    "calibration.json": "ea75a566b2be61e859c6f48509acc3c58cdba37cc5ce6e796842bab199c3d400"
+  },
+  "invalid_depth": {
+    "color.ppm": "c74959900fc2ba1bcf367ac6190cab14213f8975d411e512b6660a57fe99b294",
+    "depth.pgm": "06e4a2696cfc0c4167bb4917eaed710c837517570ef98a1b6dcd08bf9a3c6380",
+    "calibration.json": "ea75a566b2be61e859c6f48509acc3c58cdba37cc5ce6e796842bab199c3d400"
+  },
+  "occluded": {
+    "color.ppm": "420942fa53d6c0f9d57500528fbcf9e35a93b4773b1872536941c1266dd71081",
+    "depth.pgm": "229a29baeed1c55856617f185493ed6ede48ecf20a3048ef03be9e610763cf91",
+    "calibration.json": "ea75a566b2be61e859c6f48509acc3c58cdba37cc5ce6e796842bab199c3d400"
+  }
+}

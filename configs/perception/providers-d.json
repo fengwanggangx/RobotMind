@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "bodies": {
+    "robot_d": {
+      "revision": "1.0.0",
+      "providers": [
+        {
+          "provider_id": "camera_provider",
+          "type_id": "file.rgbd",
+          "devices": {"camera": "camera_front"},
+          "exports": ["capture"]
+        },
+        {
+          "provider_id": "vision_provider",
+          "type_id": "marker.grid6",
+          "services": {"vision": "marker_vision"},
+          "exports": ["observe"]
+        }
+      ]
+    }
+  }
+}

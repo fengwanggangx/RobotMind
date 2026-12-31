@@ -1,0 +1,97 @@
+{
+  "plan": "plan/RobotMind-V0.2.md#5",
+  "status": "W3 partial",
+  "component_tests": ["marker_accuracy", "closure_contract"],
+  "request": "configs/task-locate.json",
+  "baseline_names": "w0/tests.json",
+  "fixtures": "fixtures.json",
+  "shared_checks": ["authority", "read_leases", "endpoint_history", "zero_motion_and_tool_starts", "resources_and_isolation"],
+  "offline": {
+    "V02-01": {
+      "ctest": "v02_01", "work": ["W1", "W3"], "fixtures": ["P07", "A", "endpoint"],
+      "implemented": ["sim", "missing_endpoint", "contract_mismatch", "replay"],
+      "branches": ["sim", "missing_endpoint", "contract_mismatch", "replay"],
+      "expect": "无初始位姿。同一 LocateObject / VisualLocate，先采集后识别，新证据通过终态复核。replay 不读仿真真值。端点缺失或契约不匹配时拒绝激活。"
+    },
+    "V02-02": {
+      "ctest": "v02_02", "work": ["W3"], "fixtures": ["A", "B", "absent", "oracle"],
+      "implemented": ["position_A", "position_B", "same_path_no_marker", "change_expected_only"],
+      "branches": ["position_A", "position_B", "same_path_no_marker", "change_expected_only"],
+      "expect": "保持请求与相对文件名不变，A/B 各自符合独立参考。无标记不能沿用成功结果。只改期望时运行输出相同，判定器报差异。"
+    },
+    "V02-03": {
+      "ctest": "v02_03", "work": ["W3"], "fixtures": ["absent", "wrong", "duplicate", "invalid_depth", "occluded", "recovery"],
+      "implemented": ["missing", "wrong_id", "duplicate", "invalid_depth", "persistent_occlusion", "occlusion_then_valid"],
+      "branches": ["missing", "wrong_id", "duplicate", "invalid_depth", "persistent_occlusion", "occlusion_then_valid"],
+      "expect": "合法缺失帧返回 SUCCEEDED 和含 m_missing、unknown_reasons 的批次。补采最多两次，持续异常有界失败，恢复后只用新帧。"
+    },
+    "V02-04": {
+      "ctest": "v02_04", "work": ["W2", "W3"], "fixtures": ["A", "clock"],
+      "implemented": ["replay_mapping", "cache_599", "cache_600", "cache_601", "gate_599", "gate_600", "gate_601", "ingest_599", "ingest_600", "ingest_601", "review_599", "review_600", "review_601", "future", "rollback", "unaligned"],
+      "branches": ["replay_mapping", "cache_599", "cache_600", "cache_601", "gate_599", "gate_600", "gate_601", "ingest_599", "ingest_600", "ingest_601", "review_599", "review_600", "review_601", "future", "rollback", "unaligned"],
+      "expect": "按曝光时刻独立构造各检查点，仅 599 ms 可通过时效检查。不得用回执时间续期，拒绝分支无有效证明。"
+    },
+    "V02-05": {
+      "ctest": "v02_05", "work": ["W2", "W3"], "fixtures": ["A", "metadata"],
+      "implemented": ["camera", "format", "calibration", "missing_transform", "depth_unit", "quaternion", "nonfinite", "truncated", "digest_mismatch"],
+      "branches": ["camera", "format", "calibration", "missing_transform", "depth_unit", "quaternion", "nonfinite", "truncated", "digest_mismatch"],
+      "expect": "逐字段指出错误，不接纳坏位姿或损坏帧，不回退仿真。"
+    },
+    "V02-06": {
+      "ctest": "v02_06", "work": ["W2", "W3"], "fixtures": ["A", "B", "binding"],
+      "implemented": ["swap_handles", "repeat", "out_of_order", "change_sample", "change_object", "batch_output_mismatch", "consumed_handle"],
+      "branches": ["swap_handles", "repeat", "out_of_order", "change_sample", "change_object", "batch_output_mismatch", "consumed_handle"],
+      "expect": "拒绝错配及已消费句柄，不串帧、不重复推进，旧证据不覆盖新证据。"
+    },
+    "V02-07": {
+      "ctest": "v02_07", "work": ["W1", "W4"], "fixtures": ["P07", "endpoint", "endpoint_timing", "clock"],
+      "implemented": ["reject_capture", "capture_timeout", "observe_timeout"],
+      "branches": ["reject_capture", "capture_timeout", "observe_timeout", "late_success"],
+      "expect": "拒采后无识别、无成功且能结束。超时不重置预算，迟到成功只记审计。"
+    },
+    "V02-08": {
+      "ctest": "v02_08", "work": ["W2", "W4"], "fixtures": ["A", "B", "lifecycle"],
+      "implemented": ["disconnect", "stale_generation", "stale_epoch", "stale_session"],
+      "branches": ["disconnect", "reconnect", "stale_generation", "stale_epoch", "stale_session"],
+      "expect": "撤销来源和在途句柄，拒绝旧回调。重连须重新自检和登记，新任务仅采用新帧。"
+    },
+    "V02-09": {
+      "ctest": "v02_09", "work": ["W4"], "fixtures": ["lifecycle"],
+      "branches": ["cancel_inflight", "shutdown_inflight", "missing_stop_ack", "queue_overflow"],
+      "expect": "正常停止无泄漏，未确认时保留隔离和未决事项，溢出后禁止启动新动作。"
+    },
+    "V02-10": {
+      "ctest": "v02_10", "work": ["W3", "W4"], "fixtures": ["request"],
+      "implemented": ["deliver", "device_command", "frame_path", "widen_scope"],
+      "branches": ["deliver", "device_command", "frame_path", "widen_scope"],
+      "expect": "外部入口拒绝并留因，零启动。单列原仿真 D 的 NO_CAPABILITY。"
+    },
+    "V02-11": {
+      "ctest": "v02_11", "work": ["W4"], "fixtures": ["A", "recovery", "request"],
+      "branches": ["same_key_same_request", "same_key_conflict", "two_rounds", "cross_build"],
+      "expect": "同键重发不重复采集，异参拒绝。两轮及跨构建核对计划、帧归属、事实、错误、调用和终态。"
+    },
+    "V02-12": {
+      "ctest": "v02_12", "work": ["W4"], "fixtures": ["evidence"],
+      "branches": ["clean", "session_rename", "frame_digest", "calibration_version", "proof_owner", "remove_failure"],
+      "expect": "原样和合法会话改名通过，其余副本逐项报告首处差异。"
+    }
+  },
+  "device": {
+    "V02-H1": {
+      "work": ["W5"], "fixtures": ["live"],
+      "branches": ["near_x10", "middle_x10", "far_x10"],
+      "expect": "先登记视场、测量误差、位姿阈值和最低成功率。逐位置统计成功率、最大误差与时延，失败计入分母。"
+    },
+    "V02-H2": {
+      "work": ["W5"], "fixtures": ["recording"],
+      "branches": ["live", "replay_with_original_delays"],
+      "expect": "按摘要匹配 H1 录制帧，复现到达延迟。保持标定、任务及识别器一致，逐帧比较身份、位姿、有效性和原因。"
+    },
+    "V02-H3": {
+      "work": ["W5"], "fixtures": ["live"],
+      "branches": ["occlusion", "disconnect", "reconnect", "cancel", "shutdown"],
+      "expect": "无错误成功、无旧帧复用、无运动。恢复前能力不可用，恢复后重新自检、登记与采样。"
+    }
+  }
+}

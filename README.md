@@ -2,6 +2,44 @@
 
 C++20 单进程虚拟身体与能力模型。设计基线见 [Device 与 Body](plan/RobotMind-V0.0.1.md)。原始配置和 Schema 统一保留在 [plan/V0.0.1](plan/V0.0.1)，无需复制到工作目录。技能执行仅作用于虚拟工作台，无真机驱动和硬件控制。
 
+## V0.2 W3 只读定位闭环
+
+[开发计划](plan/RobotMind-V0.2.md) · [W0 对照](plan/RobotMind-V0.2-W0.md) · [W1 验证](plan/RobotMind-V0.2-W1.md) · [W2 验证](plan/RobotMind-V0.2-W2.md) · [W3 验证](plan/RobotMind-V0.2-W3.md) · [新增用例](tests/perception/cases.json)
+
+原任务入口保持仿真。新程序 `PerceptionInspector` 使用同一 D 体定位请求，分别运行仿真和文件回放。外部装配只允许采集与识别，任务不能指定文件、修改权限或发起交付。Windows 使用系统 BCrypt，非 Windows 构建需本地 OpenSSL Crypto 开发库。按下方双配置流程构建并运行 CTest，当前每种配置 184 项。将代码块最后一行的冻结命令替换为以下命令，输出目录须尚不存在。
+
+```powershell
+python -B tests/perception/verify.py "$run/Debug" "$run/Release" "$run/verification"
+```
+
+汇总程序逐名核对全量 JUnit，保留 `full.xml` 和 `selection.json`，比较两轮及跨配置结果，再将原 173 项的副本交给原冻结验收器并运行六项对照。新增 11 项覆盖 W1 至 W3。用 `ctest --test-dir $dir -L W3 --output-on-failure` 单独运行 5 组定位测试。复现原标签请运行 `./tests/perception/w0/reproduce.ps1`。
+
+在仓库根目录运行。下例依次执行仿真、遮挡后恢复和持续遮挡。生成样本时须指定新目录。固定标记和相机标定见 [合成夹具](tests/perception/fixtures.json)，识别器针对正视或近正视、四分之一圈旋转的 6 × 6 黑白编码。未验证真实相机。
+
+```powershell
+$inspect = "$run/Release/PerceptionInspector.exe"
+$request = "configs/task-locate.json"
+& $inspect sim $request
+python -B tests/perception/recording.py "$run/recovery" occluded A
+& $inspect replay "$run/recovery/manifest.json" $request
+python -B tests/perception/recording.py "$run/blocked" occluded occluded occluded
+& $inspect replay "$run/blocked/manifest.json" $request
+```
+
+标准输出为单个 JSON。先检查 `state` 和 `code`，仅 `SUCCEEDED` 含工作台坐标系位姿，单位为米，四元数顺序为 xyzw。沿 `sources → frames → calls` 可核对采集命令、标定版本和原始摘要。`replies`、`submissions`、`events` 和 `task_events` 记录缺失原因、补采及终态复核。退出码 0 表示已生成终态报告，包含有界失败。参数错误返回 2，请求或装配被拒返回 1，错误写入标准错误流。
+
+### W2 独立文件回放
+
+单独生成无答案的合成样本并以 1000 ms 为会话起点回放。输出每行对应一次成功消费，列出命令号、原始帧序号、曝光、到达、回执时间和三项 SHA-256。
+
+```powershell
+python -B tests/perception/recording.py "$run/clip"
+& "$run/Release/FrameReplay.exe" "$run/clip/manifest.json" 1000
+& "$run/Release/FrameReplay.exe" "$run/clip/manifest.json" 1000 delay 102 37
+```
+
+最后一行只将第 102 号帧的到达推迟 37 ms。也可将 `delay 102 37` 换成 `reject 102`、`drop 102`、`disconnect 102` 或 `corrupt 102`。遇到首次失败即停止，标准错误输出原因，进程返回非零。样本目录只需 `manifest.json`、`calibration.json`、配对的 P6 RGB8 和大端 P5 16 位深度文件。仅支持规范化 PNM 头，预加载像素总量上限 64 MiB。
+
 ## V0.1 仿真回归与冻结
 
 冻结标签为 `V0.1`，CMake 工程版本为 `0.1.0`。参见[冻结复审报告](plan/RobotMind-V0.1-freeze-reassessment.md)。

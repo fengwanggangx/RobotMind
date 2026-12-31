@@ -8,7 +8,7 @@ namespace robotmind::demo
 	{
 		Run m_run;
 		task::TaskManager m_tasks;
-		explicit Session(const Scenario& scene, const planning::Budget& budget = checked(planning::parseBudget(readFile("configs/planning.json")))) : m_run(scene), m_tasks(m_run.m_runtime, { "tester", "operator", { scene.m_object }, { "source", "alternate" }, { "delivery" }, true }, budget)
+		explicit Session(const Scenario& scene, const planning::Budget& budget = checked(planning::parseBudget(readFile("configs/planning.json"))), _TyEndpointFactory&& factory = {}) : m_run(scene, checked(parseConfig(readFile("configs/execution.json"))), std::move(factory)), m_tasks(m_run.m_runtime, { "tester", "operator", { scene.m_object }, { "source", "alternate" }, { "delivery" }, true }, budget)
 		{
 		}
 

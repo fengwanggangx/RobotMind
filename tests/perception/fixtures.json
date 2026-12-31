@@ -1,0 +1,50 @@
+{
+  "origin": "W0 synthetic, noiseless, no camera recording",
+  "calibration": {
+    "revision": 1, "camera": "camera_front", "frame": "table",
+    "size_px": [320, 240], "pixel_centers": "integer, top left (0,0), x right, y down",
+    "color": "P6 RGB8", "depth": "P5 uint16 big-endian, zero invalid",
+    "depth_scale_m": 0.001, "alignment": "registered to color, no distortion",
+    "fx": 400, "fy": 400, "cx": 159.5, "cy": 119.5,
+    "table_from_camera": {"xyz_m": [0.35, 0, 1], "xyzw": [1, 0, 0, 0]},
+    "marker_from_object": {"xyz_m": [0.01, 0, -0.1], "xyzw": [0, 0, 0, 1]},
+    "marker": {
+      "side_m": 0.096, "axes": "x right, y up, z out of face, origin at center",
+      "white_is_one": true, "rows_top_down": ["000000", "011010", "010000", "001100", "000010", "000000"]
+    }
+  },
+  "frames": {
+    "A": {"tiles": ["left"]},
+    "B": {"tiles": ["right"]},
+    "absent": {"tiles": ["left"], "change": "no_marker"},
+    "wrong": {"tiles": ["left"], "change": "wrong_id"},
+    "duplicate": {"tiles": ["left", "right"]},
+    "invalid_depth": {"tiles": ["left"], "change": "zero_depth"},
+    "occluded": {"tiles": ["left"], "change": "cover_half"}
+  },
+  "tiles": {
+    "left": {"center_px": [119.5, 119.5], "depth_mm": 800, "quarter_turns_ccw": 0},
+    "right": {"center_px": [199.5, 89.5], "depth_mm": 800, "quarter_turns_ccw": 1}
+  },
+  "sequences": {
+    "recovery": ["occluded", "A"],
+    "persistent": "repeat each invalid observation three times with distinct frame IDs",
+    "sample_ms": [5, 105, 205], "receive_ms": [10, 110, 210]
+  },
+  "controls": {
+    "P07": "tests/perception/w0/reference.json#D.locate",
+    "oracle": "tests/perception/expected.json",
+    "endpoint": "tests/perception/Endpoints.cpp（W1 缺失、契约版本、代次和拒采替身）",
+    "clock": "ReplayTests.cpp 和 check_replay.py 核对曝光、到达、回执、不等间隔与缓存时效。ClosureTests.cpp 验证门禁、入库和任务复核。",
+    "metadata": "check_replay.py 在 A/B 副本上分别改清单、标定、摘要和载荷。",
+    "binding": "ReplayTests.cpp 交换帧引用，改变任务、步骤、尝试、来源、对象和采样时刻。ClosureTests.cpp 篡改批次、输出和缺失原因。",
+    "request": "check_closure.py 检查只读入口拒绝交付、设备命令、帧路径和越权。W4 补齐重发及参数冲突。",
+    "endpoint_timing": "ClosureTests.cpp 验证丢帧、识别超时与延后投递。W4 补齐迟到成功审计。",
+    "lifecycle": "ReplayTests.cpp 注入拒采、延迟、丢帧、断连、损坏，验证取消、撤销和迟到回调。W4 补齐队列、停止回执和重连。"
+  },
+  "pending": {
+    "evidence": "W4 从完整成功及失败归档复制并逐处篡改。",
+    "live": "W5 待登记设备型号、驱动/SDK、RGB-D 格式、时标、标定导出、掉线回执、独立测量及样本授权。",
+    "recording": "W5 待 H1 导出同批彩色与深度、帧摘要、标定、采样及接收轨迹。"
+  }
+}

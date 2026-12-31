@@ -2,7 +2,23 @@
 
 namespace robotmind::demo
 {
-	Station::Station(Fixture& fixture, const Config& cfg, uint64_t now) : m_fixture(fixture), m_body(checked(fixture.m_model.connect("body", 1))), m_pose{ { 0.31, 0, 0.1 }, { 0, 0, 0, 1 }, fixture.m_profile.m_frame, fixture.m_profile.m_calibration }, m_source(fixture.m_case.m_supported), m_ttl(std::min(cfg.m_ttl, fixture.m_config.m_sources.at("sensor").m_max_ttl))
+	namespace
+	{
+		PerceptionRoutes bindPerception(Fixture& fixture, uint64_t now, simulation::Perception& simulation, _TyEndpointFactory&& factory)
+		{
+			_TyQuery query = makeQuery(checked(fixture.m_runtime.captureResolutionFrame(now)));
+			if (factory)
+			{
+				return PerceptionRoutes(*query, std::move(factory));
+			}
+			return PerceptionRoutes(*query, [&simulation](const InstanceHandle& instance, const DefinitionKey& operation)
+			{
+				return simulation.bind(instance, operation);
+			});
+		}
+	}
+
+	Station::Station(Fixture& fixture, const Config& cfg, uint64_t now, _TyEndpointFactory&& factory) : m_fixture(fixture), m_body(checked(fixture.m_model.connect("body", 1))), m_pose{ { 0.31, 0, 0.1 }, { 0, 0, 0, 1 }, fixture.m_profile.m_frame, fixture.m_profile.m_calibration }, m_source(fixture.m_case.m_supported), m_ttl(std::min(cfg.m_ttl, fixture.m_config.m_sources.at("sensor").m_max_ttl)), m_simulation(*this, fixture.m_profile, m_faults), m_perception(bindPerception(fixture, now, m_simulation, std::move(factory)))
 	{
 		const Scenario& scene = fixture.m_case;
 		m_authority = { "operator", "t1", scene.m_object, {}, { "delivery" }, 1 };
@@ -62,6 +78,14 @@ namespace robotmind::demo
 			}
 		}
 		return m_scene.sample(m_fixture.m_scope, m_fixture.m_config.m_sources.at("sensor").m_channels, m_seq + 1, at, m_ttl, Round{ "scene", m_fixture.m_case.m_object, m_round + 1 });
+	}
+
+	ObservationBatch Station::capture(uint64_t now)
+	{
+		uint64_t sampleAt = has("old") ? 0 : has("same") ? m_last_sample
+		                                                 : now;
+		m_drop = m_drop || has("drop");
+		return sample(sampleAt);
 	}
 
 	bool Station::submit(const ObservationBatch& batch, uint64_t now)
@@ -205,6 +229,19 @@ namespace robotmind::demo
 		{
 			return Error("LOCAL_REJECTION", "Device refused");
 		}
+		if ("capture" == id.m_role || "observe" == id.m_role)
+		{
+			PerceptionEndpoint* endpoint = m_perception.resolve(cmd);
+			if (nullptr == endpoint)
+			{
+				return Error("LOCAL_REJECTION", "Endpoint unavailable");
+			}
+			Result<Unit> result = endpoint->start(cmd);
+			if (!result.ok())
+			{
+				return result.error();
+			}
+		}
 		m_calls.push_back(cmd);
 		m_work = cmd;
 		m_effect_at = cmd.m_at + (has("slow") ? 750 : cmd.m_effect.has_value() ? 45
@@ -267,22 +304,14 @@ namespace robotmind::demo
 			ev.m_impact = "NONE";
 			return ev;
 		}
-		if ("capture" == role)
+		if ("capture" == role || "observe" == role)
 		{
-			uint64_t sampleAt = has("old") ? 0 : has("same") ? m_last_sample
-			                                                 : now;
-			m_image = sample(sampleAt);
-			if (has("drop"))
+			PerceptionEndpoint* endpoint = m_perception.resolve(cmd);
+			if (nullptr == endpoint)
 			{
-				m_drop = true;
+				return Reply{ id, 3, now, "FAILED", "NONE", true };
 			}
-			_TyValues image{ { "frame_id", { std::to_string(id.m_id) } }, { "sample_time_ms", { static_cast<int64_t>(sampleAt) } }, { "calibration_revision", { std::to_string(p.m_calibration) } }, { "source", { has("camera") ? std::string("other") : p.m_camera } }, { "format", { has("format") ? std::string("raw") : p.m_format } }, { "body_id", { m_fixture.m_scope.m_body } }, { "epoch", { static_cast<int64_t>(m_fixture.m_scope.m_epoch + (has("epoch") ? 1 : 0)) } } };
-			ev.m_output = { { "frame", { std::move(image) }, "" } };
-		}
-		else if ("observe" == role)
-		{
-			ev.m_batch = m_image;
-			ev.m_output = { { "observations", observations(*m_image, cmd.m_object, p.m_source), "" }, { "unknown_reasons", { PropertyValue::_TyArray{} }, "" } };
+			ev = endpoint->finish(cmd, now);
 		}
 		else if ("move" == role)
 		{
@@ -403,6 +432,7 @@ namespace robotmind::demo
 
 	void Station::close(uint64_t now)
 	{
+		m_perception.reset();
 		m_fixture.m_sensor.reset();
 		m_body.reset();
 		checked(m_fixture.m_model.close(m_fixture.m_scope, now));
@@ -416,6 +446,7 @@ namespace robotmind::demo
 
 	void Station::stop(uint64_t id, const _TyNames& targets, uint64_t now)
 	{
+		m_perception.reset();
 		++m_stops;
 		m_stop = id;
 		m_stopped = true;

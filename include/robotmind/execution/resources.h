@@ -1,21 +1,10 @@
 #pragma once
-#include <robotmind/ports/resolution.h>
+#include <robotmind/ports/command.h>
 
 namespace robotmind::execution
 {
-	using strategy::_TyClaims;
 	using strategy::_TyNames;
 	using strategy::ResourceView;
-	struct Lease
-	{
-		RegistryScope m_scope;
-		std::string m_id, m_task, m_owner;
-		_TyClaims m_claims;
-		std::map<std::string, uint64_t> m_tokens;
-		uint64_t m_issued{}, m_until{}, m_revision{};
-		bool operator==(const Lease&) const = default;
-	};
-
 	class ResourceManager
 	{
 		RegistryScope m_scope;

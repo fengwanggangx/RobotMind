@@ -293,7 +293,12 @@ namespace robotmind::task
 		ResolutionContext frame = m_runtime.capture();
 		const WorldSnapshot& world = frame.m_world;
 		const Goal& goal = task.m_goal;
-		Result<Evaluation> actual = evaluate(goal.m_condition, bindings(goal, world), world);
+		std::optional<uint64_t> after;
+		if ("locate" == goal.m_kind && !v.m_history.empty())
+		{
+			after = v.m_history.back().m_after;
+		}
+		Result<Evaluation> actual = evaluate(goal.m_condition, bindings(goal, world), world, after);
 		if (!actual.ok())
 		{
 			finish("REJECTED", actual.error().m_code);
@@ -303,7 +308,7 @@ namespace robotmind::task
 		Truth truth = v.m_goal.m_root.m_truth;
 		event("GOAL_EVALUATED", std::to_string(world.m_revision) + " " + (Truth::True == truth ? "TRUE" : Truth::False == truth ? "FALSE"
 		                                                                                                                        : "UNKNOWN"));
-		if (Truth::True == truth && !frame.m_carry.has_value() && m_runtime.canSwitch() && m_runtime.isolated().empty())
+		if (Truth::True == truth && !(after.has_value() && task.m_failed) && !frame.m_carry.has_value() && m_runtime.canSwitch() && m_runtime.isolated().empty())
 		{
 			for (size_t i = task.m_cursor; i < v.m_current.m_steps.size(); ++i)
 			{
