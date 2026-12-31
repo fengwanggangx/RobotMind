@@ -441,7 +441,7 @@ def architecture(ninja):
                         break
     write(root/"dependencies.json", graph)
     dependencies(graph, origins)
-    links = re.findall(r"target_link_libraries\((robotmind(?:_planning)?\s+[^)]+)\)", Path("CMakeLists.txt").read_text(encoding="utf8"))
+    links = re.findall(r"target_link_libraries\((robotmind(?:_planning|_replay|_marker)?\s+[^)]+)\)", Path("CMakeLists.txt").read_text(encoding="utf8"))
     require(links and all("demo" not in line and "Tests" not in line for line in links), "links")
     raw = subprocess.check_output([ninja, "-C", build, "-t", "deps"])
     (root/"dependencies.log").write_bytes(raw)

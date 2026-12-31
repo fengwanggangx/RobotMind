@@ -517,12 +517,12 @@ namespace robotmind::execution
 		}
 		else
 		{
-			if (!ev.m_batch.has_value() || ev.m_batch->m_sample != static_cast<uint64_t>(std::get<int64_t>(std::get<_TyValues>(m_image.m_value).at("sample_time_ms").m_value)) || ev.m_batch->m_scope != binding().m_dependencies.m_scope)
+			if (!ev.m_batch.has_value() || !ev.m_batch->m_round.has_value() || ev.m_batch->m_round->m_stream.empty() || 0 == ev.m_batch->m_round->m_frame || (m_profile.m_source == ev.m_batch->m_round->m_stream && m_image_id != ev.m_batch->m_round->m_frame) || ev.m_batch->m_sample != static_cast<uint64_t>(std::get<int64_t>(std::get<_TyValues>(m_image.m_value).at("sample_time_ms").m_value)) || ev.m_batch->m_scope != binding().m_dependencies.m_scope)
 			{
 				fail("INVALID_FRAME");
 				return;
 			}
-			if (!ev.m_batch->m_round.has_value() || cmd.m_object != ev.m_batch->m_round->m_track || ev.m_batch->m_ttl > m_cfg.m_ttl || values.at("observations") != observations(*ev.m_batch, cmd.m_object, m_profile.m_source) || values.at("unknown_reasons") != unknownReasons(*ev.m_batch))
+			if (cmd.m_object != ev.m_batch->m_round->m_track || ev.m_batch->m_ttl > m_cfg.m_ttl || values.at("observations") != observations(*ev.m_batch, cmd.m_object, m_profile.m_source) || values.at("unknown_reasons") != unknownReasons(*ev.m_batch))
 			{
 				fail("INVALID_OUTPUT");
 				return;

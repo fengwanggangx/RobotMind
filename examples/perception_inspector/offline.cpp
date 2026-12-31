@@ -106,7 +106,7 @@ namespace robotmind::offline
 	{
 		const Identity& id = cmd.m_identity;
 		PerceptionEndpoint* endpoint = m_routes->resolve(cmd);
-		if (m_stopped || m_work.has_value() || nullptr == endpoint || cmd.m_effect.has_value() || cmd.m_authority != m_grant.m_revision || id.m_task != m_grant.m_task || cmd.m_object != m_grant.m_object || cmd.m_leases.empty() || !container::with(m_grant.m_operations, cmd.m_operation.m_name))
+		if (m_stopped || m_work.has_value() || m_delivery.has_value() || nullptr == endpoint || cmd.m_effect.has_value() || cmd.m_authority != m_grant.m_revision || id.m_task != m_grant.m_task || cmd.m_object != m_grant.m_object || cmd.m_leases.empty() || !container::with(m_grant.m_operations, cmd.m_operation.m_name))
 		{
 			return Error("LOCAL_REJECTION", "Unauthorized or unavailable endpoint");
 		}
@@ -169,7 +169,7 @@ namespace robotmind::offline
 				m_options.m_filter(reply);
 			}
 			m_replies.push_back(reply);
-			if ("capture" == cmd.m_identity.m_role && 0 != m_options.m_delivery_ms)
+			if ("capture" == cmd.m_identity.m_role && "SUCCEEDED" == reply.m_state && 0 != m_options.m_delivery_ms && now < cmd.m_deadline)
 			{
 				m_due = now + std::min(cmd.m_deadline - now, m_options.m_delivery_ms);
 				m_delivery.emplace(std::move(reply));
@@ -266,7 +266,7 @@ namespace robotmind::offline
 
 	void StationD::cancel(const Identity& id)
 	{
-		if (m_work.has_value() && id == m_work->m_identity)
+		if ((m_work.has_value() && id == m_work->m_identity) || (m_delivery.has_value() && id == m_delivery->m_identity))
 		{
 			clear();
 		}

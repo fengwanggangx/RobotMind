@@ -22,6 +22,27 @@ namespace robotmind::vision
 			return std::inner_product(x.begin(), x.end(), y.begin(), 0.0);
 		}
 
+		bool validTransform(const Pose& pose)
+		{
+			for (double v : pose.m_xyz)
+			{
+				if (!std::isfinite(v))
+				{
+					return false;
+				}
+			}
+			double norm = 0;
+			for (double v : pose.m_rotation)
+			{
+				if (!std::isfinite(v))
+				{
+					return false;
+				}
+				norm += v * v;
+			}
+			return !pose.m_frame.empty() && std::abs(std::sqrt(norm) - 1) <= 1e-6;
+		}
+
 		_TyRotation rotation(const _TyPoint& x, const _TyPoint& y)
 		{
 			_TyPoint z{ x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0] };
@@ -162,6 +183,10 @@ namespace robotmind::vision
 		{
 			throw Error("INVALID_PAYLOAD", "Invalid frame dimensions");
 		}
+		if (!std::isfinite(c.m_fx) || !(c.m_fx > 0) || !std::isfinite(c.m_fy) || !(c.m_fy > 0) || !std::isfinite(c.m_cx) || !std::isfinite(c.m_cy) || !std::isfinite(c.m_depth_scale) || !(c.m_depth_scale > 0) || !std::isfinite(c.m_marker_side) || !(c.m_marker_side > 0) || !validTransform(c.m_table_from_camera) || !validTransform(c.m_marker_from_object))
+		{
+			throw Error("INVALID_PAYLOAD", "Invalid calibration");
+		}
 		std::vector<uint8_t> dark(width * height);
 		for (size_t i = 0; i < dark.size(); ++i)
 		{
@@ -218,7 +243,10 @@ namespace robotmind::vision
 			}
 			if (std::abs(w * c.m_fy / (h * c.m_fx) - 1) > 0.15)
 			{
-				missing = "PARTIAL_MARKER";
+				if ("WRONG_MARKER" != missing)
+				{
+					missing = "PARTIAL_MARKER";
+				}
 				continue;
 			}
 			std::array<char, 36> bits{};

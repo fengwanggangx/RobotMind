@@ -36,8 +36,24 @@ namespace robotmind::vision
 		{
 			return Error("ENDPOINT_MISMATCH", "Wrong observation command");
 		}
-		const PropertyValue::_TyArray* channels = std::get_if<PropertyValue::_TyArray>(&cmd.m_args[2].m_value.m_value);
-		if (nullptr == channels || 2 != channels->size() || PropertyValue{ std::string("identity") } != channels->front() || PropertyValue{ std::string("pose") } != channels->back())
+		const auto vIter = std::find_if(cmd.m_args.begin(), cmd.m_args.end(), [](const Argument& item)
+		{
+			return "predicates" == item.m_name;
+		});
+		const PropertyValue::_TyArray* channels = cmd.m_args.end() == vIter ? nullptr : std::get_if<PropertyValue::_TyArray>(&vIter->m_value.m_value);
+		_TyNames names;
+		if (nullptr != channels)
+		{
+			for (const auto& item : *channels)
+			{
+				const std::string* name = std::get_if<std::string>(&item.m_value);
+				if (nullptr != name)
+				{
+					names.insert(*name);
+				}
+			}
+		}
+		if (nullptr == channels || 2 != channels->size() || _TyNames{ "identity", "pose" } != names)
 		{
 			return Error("INVALID_ARGUMENT", "Expected identity and pose");
 		}
@@ -64,7 +80,15 @@ namespace robotmind::vision
 		{
 			return reply;
 		}
-		Detection candidate = detect(frame);
+		Detection candidate;
+		try
+		{
+			candidate = detect(frame);
+		}
+		catch (const Error&)
+		{
+			return reply;
+		}
 		const Calibration& calibration = *frame.m_calibration;
 		m_history.push_back({ frame.m_capture.m_id, cmd.m_identity.m_id, frame.m_sequence, frame.m_sample, frame.m_received, calibration.m_revision, std::move(frame.m_color_sha256), std::move(frame.m_depth_sha256), calibration.m_sha256, candidate.m_missing });
 		ObservationBatch& batch = reply.m_batch.emplace();

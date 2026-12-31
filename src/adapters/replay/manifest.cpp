@@ -9,7 +9,7 @@
 
 #include <bcrypt.h>
 #else
-#include <openssl/sha.h>
+#include <openssl/evp.h>
 #endif
 
 namespace robotmind::replay
@@ -28,7 +28,8 @@ namespace robotmind::replay
 #ifdef _WIN32
 			if (0 != BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, bytes.data(), static_cast<ULONG>(bytes.size()), hash.data(), static_cast<ULONG>(hash.size())))
 #else
-			if (nullptr == SHA256(bytes.data(), bytes.size(), hash.data()))
+			unsigned int length = 0;
+			if (1 != EVP_Digest(bytes.data(), bytes.size(), hash.data(), &length, EVP_sha256(), nullptr) || hash.size() != length)
 #endif
 			{
 				throw Error("HASH_FAILED", "SHA-256");

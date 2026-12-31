@@ -75,7 +75,11 @@ namespace robotmind::simulation
 			const Frame& frame = *m_scene.m_frame;
 			const Identity& owner = frame.m_owner;
 			const Identity& id = cmd.m_identity;
-			if (id.m_endpoint.m_scope != owner.m_endpoint.m_scope || id.m_task != owner.m_task || id.m_step != owner.m_step || id.m_attempt != owner.m_attempt || cmd.m_args.empty() || "frame" != cmd.m_args.front().m_name || cmd.m_args.front().m_value != frame.m_reference)
+			const auto vIter = std::find_if(cmd.m_args.begin(), cmd.m_args.end(), [](const Argument& item)
+			{
+				return "frame" == item.m_name;
+			});
+			if (id.m_endpoint.m_scope != owner.m_endpoint.m_scope || id.m_task != owner.m_task || id.m_step != owner.m_step || id.m_attempt != owner.m_attempt || cmd.m_args.end() == vIter || vIter->m_value != frame.m_reference)
 			{
 				reset();
 				return Error("LOCAL_REJECTION", "Frame ownership mismatch");

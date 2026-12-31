@@ -13,6 +13,20 @@ namespace robotmind::offline
 
 		void inspect(const std::string& request, Runtime& runtime, ResourceManager& resources, const std::vector<Command>& calls, StationD* station)
 		{
+			struct FinishGuard
+			{
+				StationD* m_station;
+				Runtime& m_runtime;
+
+				~FinishGuard()
+				{
+					if (nullptr != m_station)
+					{
+						m_station->finish(m_runtime.now());
+					}
+				}
+			} guard{ station, runtime };
+
 			task::TaskManager tasks(runtime, { "tester", "operator", { "bottle" }, {}, {}, false }, checked(planning::parseBudget(readFile("configs/planning.json"))));
 			WorldSnapshot initial = runtime.capture().m_world;
 			require(!std::holds_alternative<Pose>(initial.find({ "pose" }).m_value) && Truth::True != initial.find({ "Located" }).truth(), "initial pose");
@@ -22,7 +36,8 @@ namespace robotmind::offline
 			{
 				tasks.tick(runtime.now() + 1);
 			}
-			require(!tasks.busy(), "unfinished task");
+			bool blocked = "BLOCKED" == view.m_state;
+			require(!tasks.busy() || blocked, "unfinished task");
 			WorldSnapshot current = runtime.capture().m_world;
 			bool success = "SUCCEEDED" == view.m_state;
 			const Pose* pose = std::get_if<Pose>(&current.find({ "pose" }).m_value);
@@ -33,7 +48,10 @@ namespace robotmind::offline
 			{
 				owners += records.size();
 			}
-			require(0 == owners && resources.isolated().empty() && !runtime.busy() && !runtime.carry().has_value(), "resources");
+			if (!blocked)
+			{
+				require(0 == owners && resources.isolated().empty() && !runtime.busy() && !runtime.carry().has_value(), "resources");
+			}
 			if (success)
 			{
 				require(1 == view.m_history.size() && nullptr != pose && Truth::True == view.m_goal.m_root.m_truth && Truth::True == current.find({ "Located" }).truth(), "goal");
@@ -242,12 +260,24 @@ namespace robotmind::offline
 					text("state", ev.m_state);
 					if (ev.m_batch.has_value())
 					{
-						array("unknown_reasons");
-						for (const auto& reason : std::get<PropertyValue::_TyArray>(ev.m_output.at(1).m_value.m_value))
+						const auto vIter = std::find_if(ev.m_output.begin(), ev.m_output.end(), [](const Argument& item)
 						{
-							out.String(std::get<std::string>(reason.m_value).c_str());
+							return "unknown_reasons" == item.m_name;
+						});
+						const PropertyValue::_TyArray* reasons = ev.m_output.end() == vIter ? nullptr : std::get_if<PropertyValue::_TyArray>(&vIter->m_value.m_value);
+						if (nullptr != reasons)
+						{
+							array("unknown_reasons");
+							for (const auto& reason : *reasons)
+							{
+								const std::string* textValue = std::get_if<std::string>(&reason.m_value);
+								if (nullptr != textValue)
+								{
+									out.String(textValue->c_str());
+								}
+							}
+							out.EndArray();
 						}
-						out.EndArray();
 					}
 					out.EndObject();
 				}
@@ -269,7 +299,6 @@ namespace robotmind::offline
 					out.EndObject();
 				}
 				out.EndArray();
-				station->finish(runtime.now());
 			}
 			out.EndObject();
 			std::cout << buffer.GetString() << "\n";
@@ -329,6 +358,21 @@ int main(int argc, char** argv)
 		out.String(err.m_path.c_str());
 		out.Key("message");
 		out.String(err.m_message.c_str());
+		out.EndObject();
+		std::cerr << buffer.GetString() << "\n";
+		return 1;
+	}
+	catch (const std::exception& err)
+	{
+		rapidjson::StringBuffer buffer;
+		rapidjson::Writer<rapidjson::StringBuffer> out(buffer);
+		out.StartObject();
+		out.Key("code");
+		out.String("INTERNAL_ERROR");
+		out.Key("path");
+		out.String("");
+		out.Key("message");
+		out.String(err.what());
 		out.EndObject();
 		std::cerr << buffer.GetString() << "\n";
 		return 1;
